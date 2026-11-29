@@ -69,8 +69,17 @@ export type Request =
   | { type: 'match'; id: number; settings: SettingsInput; source: Source }
   /** The places most of the activities these settings choose start or end at, to suggest. */
   | { type: 'places'; id: number; settings: SettingsInput; end: TrackEnd; source: Source }
-  /** The video; a draft is small and at a low frame rate, for the preview to play. */
-  | { type: 'make-video'; id: number; settings: SettingsInput; source: Source; draft?: boolean }
+  /**
+   * The video; a draft is smaller (its longer side `longSide` pixels at most) and at a low
+   * frame rate, for the preview to play.
+   */
+  | {
+      type: 'make-video';
+      id: number;
+      settings: SettingsInput;
+      source: Source;
+      draft?: { longSide: number };
+    }
   /** A still of the video: its last frame, or how it ends (the finished totals or end card). */
   | {
       type: 'make-poster';
@@ -80,6 +89,8 @@ export type Request =
       scene: PosterScene;
       /** The picture without its widgets, for an editor that draws them itself. */
       bare: boolean;
+      /** The picture's longer side in pixels at most, for the size it is shown at. */
+      longSide: number;
     }
   /** How the video the settings describe will be paced, without drawing it. */
   | { type: 'plan'; id: number; settings: SettingsInput; source: Source }

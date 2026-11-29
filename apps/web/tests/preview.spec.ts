@@ -22,8 +22,10 @@ test('plays a draft of the video in the preview, and edits on a still', async ({
   await useActivities(page);
   await chooseStyle(page);
 
-  // The still picture first; Play makes the draft and plays it in its place.
+  // The still picture first, under a band that says it is a preview, drawn as large as it
+  // shows; Play makes the draft and plays it in its place.
   const preview = page.getByTestId('preview');
+  await expect(preview).toContainText('Preview');
   const play = preview.getByRole('button', { name: 'Play preview' });
   await expect(play).toBeVisible();
   await play.click();
@@ -45,10 +47,17 @@ test('plays a draft of the video in the preview, and edits on a still', async ({
   });
   expect(seconds).toBeGreaterThan(30);
   expect(seconds).toBeLessThan(35);
-  // A line under it says the draft is smaller and slower than the video.
+  // The band over it says the draft is slower and of lower quality than the video; it is as
+  // large as the picture shows, up to 720 pixels.
   await expect(preview.getByTestId('draft-note')).toContainText(
-    'Playing a quick draft at 270 × 480 and 15 fps',
+    'Quick draft · 15 fps · lower quality',
   );
+  const drawn = await video.evaluate((element) => {
+    const player = element as unknown as { videoWidth: number; videoHeight: number };
+    return Math.max(player.videoWidth, player.videoHeight);
+  });
+  expect(drawn).toBeGreaterThan(480);
+  expect(drawn).toBeLessThanOrEqual(720);
 
   // The draft stays in the next sections while the settings are the same.
   await openSection(page, 'Playback');

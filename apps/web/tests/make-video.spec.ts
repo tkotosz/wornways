@@ -831,12 +831,13 @@ test('sets up the video and its text, and keeps both for the next visit', async 
         naturalWidth: number;
         naturalHeight: number;
       };
-      return `${naturalWidth}x${naturalHeight}`;
+      return naturalWidth / naturalHeight;
     });
-  await expect.poll(pictureSize).toBe('270x480');
+  // The still has the frame's shape (in even pixels), drawn as large as it shows.
+  await expect.poll(pictureSize).toBeCloseTo(1080 / 1920, 2);
   await chip('Square 1:1').click();
   await chip('24 fps').click();
-  await expect.poll(pictureSize).toBe('480x480');
+  await expect.poll(pictureSize).toBe(1);
 
   // Render: only the video.
   await render(page);

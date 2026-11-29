@@ -1,7 +1,8 @@
 // Making a video in the worker: choosing the activities, setting up the replay, drawing
 // every frame on an OffscreenCanvas and encoding it to an H.264 MP4 with the browser's
-// encoder (WebCodecs), through Mediabunny. A draft is the same video at the preview's size
-// and a lower frame rate, to play on the page before the real one is made.
+// encoder (WebCodecs), through Mediabunny. A draft is the same video smaller (as large as the
+// preview shows it, up to a limit) and at a lower frame rate, to play on the page before the
+// real one is made.
 
 import {
   createTileLoader,
@@ -35,7 +36,10 @@ const FULL_HD_BITRATE = 8_000_000;
 
 /** A draft's frame rate: enough to see how the routes move, at half the frames of 30 fps. */
 export const DRAFT_FPS = 15;
-/** A draft's bits per second: its frames are small, but the map's lines need some detail. */
+/**
+ * A draft's bits per second for a frame of 270 x 480 pixels, more for a larger one: its frames
+ * are small, but the map's lines need some detail.
+ */
 const DRAFT_BITRATE = 1_500_000;
 
 /** What went wrong in choosing the activities, in words for the person. */
@@ -83,20 +87,21 @@ export async function makeVideo(
   signal: AbortSignal,
   onProgress: (progress: Progress) => void,
   loadTiles: TileLoader = createTileLoader({ cache: cacheStorageTileCache }),
-  draft = false,
+  /** A draft: the longer side of its frame in pixels at most. */
+  draft?: { longSide: number },
 ): Promise<{ video: ArrayBuffer; report: VideoReport }> {
   onProgress({ stage: 'choosing' });
   const asked = parseSettings(input);
-  // A draft keeps everything but the frame rate, and is drawn at the preview's size.
+  // A draft keeps everything but the frame rate and the size, drawn as large as asked.
   const settings = draft ? { ...asked, fps: DRAFT_FPS } : asked;
   const selection = selectTracks(library, settings);
   if (selection.problem) throw new VideoProblem(problemText(selection.problem, settings));
   const tracks = selection.tracks;
 
-  const { width, height } = draft ? previewSize(settings) : settings;
+  const { width, height } = draft ? previewSize(settings, draft.longSide) : settings;
   const { fps } = settings;
   const bitrate = draft
-    ? DRAFT_BITRATE
+    ? Math.round(DRAFT_BITRATE * ((width * height) / (270 * 480)))
     : Math.round(FULL_HD_BITRATE * ((width * height) / (1080 * 1920)) * (fps / 30));
   const quality = new Quality({ bitrate });
   if (!(await canEncodeVideo('avc', { width, height, quality, frameRate: fps })))
