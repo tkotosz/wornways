@@ -21,23 +21,25 @@ function dropDraft(): void {
 </script>
 
 <script setup lang="ts">
-// The live preview of the video: a still of it, small, redrawn shortly after the settings
-// change, with the frame's shape, size and length. The still is the finished last frame, or
-// for the ending the finished totals card or end card. Play makes a draft of the whole video,
-// small and at a low frame rate, and plays it in place of the picture, with a bar to move to
-// any moment. Where things are arranged on the still (`editing`), it opens on the still and
-// Edit goes back to it from the draft. For the ending the draft starts, and loops back to,
-// shortly before the replay ends (`seconds`), so the cards being arranged come at once. The
-// picture is as large as the room it is given allows; on wide screens a line under it says
-// when a draft is playing, on phones only the picture shows. While editing, the `layer`
-// slot is drawn over the still, with the frame's size. With `bare`, the still is drawn
+// The live preview of the video: a still of it, redrawn shortly after the settings change,
+// with the frame's shape, size and length, drawn as large as it shows (see preview-size.ts).
+// The still is the finished last frame, or for the ending the finished totals card or end
+// card. Play makes a draft of the whole video, smaller and at a low frame rate, and plays it
+// in place of the picture, with a bar to move to any moment. Where things are arranged on the
+// still (`editing`), it opens on the still and Edit goes back to it from the draft. For the
+// ending the draft starts, and loops back to, shortly before the replay ends (`seconds`), so
+// the cards being arranged come at once. The picture is as large as the room it is given
+// allows, under a band that says it is a preview, or a draft of lower quality, with Edit in
+// it, so nothing covers the video. While editing, the `layer` slot is drawn over the still,
+// with the frame's size. With `bare`, the still is drawn
 // without its widgets, for an editor in the slot that draws them itself: a change to the
 // widgets then draws nothing again. Each still is told (`drawn`, with its scene): the widgets
 // on it and the values the video can show, and for the ending the totals card's.
 import { parseSettings, type SettingsInput } from '@wornways/engine';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Canceled, type EngineClient } from '../engine-client.ts';
 import type { Poster, PosterScene, Progress } from '../messages.ts';
+import { DRAFT_LONG_SIDE, previewLongSide } from '../preview-size.ts';
 
 const props = withDefaults(
   defineProps<{
@@ -75,6 +77,19 @@ function toStart(event: Event, play: boolean): void {
   video.currentTime = startAt.value;
   if (play) void video.play().catch(() => undefined);
 }
+
+/** The picture's box, measured for how large to draw the still and a draft. */
+const box = ref<HTMLElement | null>(null);
+/** The longer side to draw at, for how large the picture shows; 480 until it is measured. */
+const longSide = ref(480);
+const boxSize = new ResizeObserver(([entry]) => {
+  if (!entry) return;
+  const { width, height } = entry.contentRect;
+  longSide.value = previewLongSide(Math.max(width, height), window.devicePixelRatio || 1);
+});
+onMounted(() => {
+  if (box.value) boxSize.observe(box.value);
+});
 
 const url = ref('');
 const busy = ref(false);
@@ -139,7 +154,7 @@ async function play(): Promise<void> {
     (progress) => {
       if (drafting.value?.cancel === task.cancel) drafting.value.progress = progress;
     },
-    { draft: true },
+    { draft: { longSide: Math.min(longSide.value, DRAFT_LONG_SIDE) } },
   );
   drafting.value = { progress: { stage: 'choosing' }, cancel: task.cancel };
   try {
@@ -167,7 +182,7 @@ const frame = computed(() => {
 const aspect = computed(() => `${frame.value.width} / ${frame.value.height}`);
 
 async function draw(): Promise<void> {
-  const task = props.engine.makePoster(props.settings, props.scene, props.bare);
+  const task = props.engine.makePoster(props.settings, longSide.value, props.scene, props.bare);
   cancel = task.cancel;
   try {
     const poster = await task.result;
@@ -213,7 +228,17 @@ watch(
   { immediate: true },
 );
 
+// Shown larger or smaller: the same picture again, at that size.
+watch(longSide, () => {
+  clearTimeout(timer);
+  cancel?.();
+  cancel = null;
+  busy.value = true;
+  timer = setTimeout(() => void draw(), PAUSE_MS);
+});
+
 onBeforeUnmount(() => {
+  boxSize.disconnect();
   clearTimeout(timer);
   cancel?.();
   cancel = null;
@@ -225,70 +250,74 @@ onBeforeUnmount(() => {
 <template>
   <div class="preview" data-testid="preview">
     <div class="fit">
-      <div class="frame" :style="{ aspectRatio: aspect, '--ratio': frame.width / frame.height }">
-        <video
-          v-if="draftUrl"
-          :src="draftUrl"
-          :poster="url || undefined"
-          data-testid="preview-video"
-          aria-label="Preview of the video"
-          controls
-          autoplay
-          :loop="startAt === 0"
-          muted
-          playsinline
-          @loadedmetadata="toStart($event, false)"
-          @ended="toStart($event, true)"
-        />
-        <img
-          v-else-if="url"
-          :src="url"
-          :alt="
-            scene === 'ending'
-              ? 'Preview: the ending of the video'
-              : 'Preview: the last frame of the video'
-          "
-        />
-        <slot
-          v-if="editing && url && !draftUrl"
-          name="layer"
-          :ratio="frame.width / frame.height"
-          :size="{ width: frame.width, height: frame.height }"
-        />
-        <button v-if="editing && draftUrl" type="button" class="edit" @click="playing = false">
-          Edit
-        </button>
-        <button
-          v-if="url && !draftUrl && !drafting && !busy && !hidePlay"
-          type="button"
-          class="play"
-          aria-label="Play preview"
-          @click="play"
-        >
-          <span aria-hidden="true">▶</span>
-        </button>
-        <div v-if="drafting" class="status making" role="status">
-          <span>{{ draftStatus }}</span>
-          <span class="bar" aria-hidden="true"
-            ><span :style="{ width: `${draftShare * 100}%` }"
-          /></span>
-          <button type="button" class="link" @click="stopDraft">Cancel</button>
+      <div class="player" :style="{ '--ratio': frame.width / frame.height }">
+        <div class="band">
+          <span v-if="shownDraft" data-testid="draft-note">
+            Quick draft · {{ shownDraft.fps }} fps · lower quality
+          </span>
+          <span v-else>Preview</span>
+          <button v-if="editing && draftUrl" type="button" class="edit" @click="playing = false">
+            Edit
+          </button>
         </div>
-        <span v-else-if="busy" class="status">Drawing preview…</span>
-        <span v-else-if="error" class="status error">{{ error }}</span>
-        <span v-else-if="draftError" class="status error">{{ draftError }}</span>
+        <div ref="box" class="frame" :style="{ aspectRatio: aspect }">
+          <video
+            v-if="draftUrl"
+            :src="draftUrl"
+            :poster="url || undefined"
+            data-testid="preview-video"
+            aria-label="Preview of the video"
+            controls
+            autoplay
+            :loop="startAt === 0"
+            muted
+            playsinline
+            @loadedmetadata="toStart($event, false)"
+            @ended="toStart($event, true)"
+          />
+          <img
+            v-else-if="url"
+            :src="url"
+            :alt="
+              scene === 'ending'
+                ? 'Preview: the ending of the video'
+                : 'Preview: the last frame of the video'
+            "
+          />
+          <slot
+            v-if="editing && url && !draftUrl"
+            name="layer"
+            :ratio="frame.width / frame.height"
+            :size="{ width: frame.width, height: frame.height }"
+          />
+          <button
+            v-if="url && !draftUrl && !drafting && !busy && !hidePlay"
+            type="button"
+            class="play"
+            aria-label="Play preview"
+            @click="play"
+          >
+            <span aria-hidden="true">▶</span>
+          </button>
+          <div v-if="drafting" class="status making" role="status">
+            <span>{{ draftStatus }}</span>
+            <span class="bar" aria-hidden="true"
+              ><span :style="{ width: `${draftShare * 100}%` }"
+            /></span>
+            <button type="button" class="link" @click="stopDraft">Cancel</button>
+          </div>
+          <span v-else-if="busy" class="status">Drawing preview…</span>
+          <span v-else-if="error" class="status error">{{ error }}</span>
+          <span v-else-if="draftError" class="status error">{{ draftError }}</span>
+        </div>
       </div>
     </div>
-    <p v-if="shownDraft" class="caption muted" data-testid="draft-note">
-      Playing a quick draft at {{ shownDraft.width }} × {{ shownDraft.height }} and
-      {{ shownDraft.fps }} fps. The video is made in full on Export.
-    </p>
   </div>
 </template>
 
 <style scoped>
-/* The picture as large as fits both the width and the height it is given, keeping the video's
-   shape; the lines under it below. */
+/* The band and the picture under it as large as fit both the width and the height they are
+   given, the picture keeping the video's shape. */
 .preview {
   display: flex;
   flex-direction: column;
@@ -303,19 +332,36 @@ onBeforeUnmount(() => {
   place-items: center;
 }
 
-.caption {
-  margin: 0.6rem 0 0;
-  font-size: 0.75rem;
-  text-align: center;
-}
-
-.frame {
-  width: min(100cqw, 100cqh * var(--ratio));
-  position: relative;
+.player {
+  --band: 2.2rem;
+  box-sizing: border-box;
+  width: min(100cqw, (100cqh - var(--band) - 2px) * var(--ratio));
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #050608;
+}
+
+/* Over the picture, not on it: that this is a preview, or a draft of lower quality; Edit. */
+.band {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: var(--band);
+  padding: 0 0.35rem 0 0.75rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--panel);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.frame {
+  position: relative;
+  overflow: hidden;
 }
 
 .frame img,
@@ -327,12 +373,9 @@ onBeforeUnmount(() => {
 }
 
 /* A round button in the middle of the picture. */
-/* Back from the draft to the still, in a corner clear of the video's controls. */
+/* Back from the draft to the still. */
 .edit {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  padding: 0.35rem 0.9rem;
+  padding: 0.25rem 0.9rem;
   border: 0;
   border-radius: 999px;
   color: #1a110b;
@@ -399,12 +442,5 @@ onBeforeUnmount(() => {
   background: rgba(5, 6, 9, 0.8);
   font-size: 0.8rem;
   text-align: center;
-}
-
-/* Phones: only the picture; the lines under it would take its room. */
-@media (max-width: 760px) {
-  .caption {
-    display: none;
-  }
 }
 </style>

@@ -219,6 +219,7 @@ async function answer(request: Exclude<Request, { type: 'cancel' }>, signal: Abo
         await tracks(),
         request.settings,
         renderSignal,
+        request.longSide,
         remote?.loadTiles,
         request.scene,
         request.bare,

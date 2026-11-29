@@ -112,9 +112,10 @@ test('resizes a widget from its corner, and edits a text widget from a tap', asy
     .toBeGreaterThan(width);
   // It grew right and down, its top left corner in place.
   const grown = (await outline(page, 0).boundingBox())!;
-  // Within a pixel or two: the letters do not grow quite in step with their size.
-  expect(Math.abs(grown.x - corner.x)).toBeLessThan(2.5);
-  expect(Math.abs(grown.y - corner.y)).toBeLessThan(2.5);
+  // Within a few pixels: the letters do not grow quite in step with their size, the less so
+  // the more it grows for the drag on a smaller picture.
+  expect(Math.abs(grown.x - corner.x)).toBeLessThan(4);
+  expect(Math.abs(grown.y - corner.y)).toBeLessThan(4);
 
   // A tap on the picked text widget writes its text over the whole screen; Enter finishes.
   await outline(page, 0).click({ position: { x: 10, y: 6 } });

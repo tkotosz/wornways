@@ -152,8 +152,7 @@ own. The bar opens any section, in any order, since every setting has a default.
 section open last is kept while the app is open, also while popups open and close. One
 live preview stays while the sections change (see Preview). On wide screens the editor is
 a screen that does not scroll, in three columns under the top bar: the sections on a rail at
-the left, each with its drawing; in the middle the preview, as large as the column allows,
-a line under it while a draft plays; at the right the open section's settings, the
+the left, each with its drawing; in the middle the preview, as large as the column allows; at the right the open section's settings, the
 column scrolling by itself. A setting opened on its own (a layout, the stats or charts to
 add, a picked widget's settings) takes the settings' place at the right, with Done, and
 Escape closes it; the picture stays free to work on, and changes show on it as they are
@@ -398,8 +397,13 @@ drawing each. The editor's settings are remembered for the next visit.
 
 ### Preview
 
-- The worker sets up the replay at preview size (the longer side 480 pixels), skips to the
-  last frame without drawing the frames before it (their routes still build up the
+- The preview is drawn as large as it shows: its longer side on the screen, in device
+  pixels, rounded up to a step (480, 720, 960, 1280 or 1920 pixels), so a window being
+  resized draws it again only now and then; never larger than the video itself. Measured on
+  a desktop, the still takes as long at 1920 pixels as at 480. Over the picture, not on it,
+  a band says it is a preview, or while the draft plays that it is a quick draft of lower
+  quality, with its frame rate; Edit sits in it, so nothing covers the video.
+- The worker sets up the replay at that size, skips to the last frame without drawing the frames before it (their routes still build up the
   heatmap), draws that frame and hands it to the page as an image.
 - A change of settings draws a new preview after a short pause, and cancels a preview
   still being drawn. Measured on a desktop: about 0.3 s for one activity, 0.5–1.1 s for a
@@ -410,14 +414,16 @@ drawing each. The editor's settings are remembered for the next visit.
   the end card once drawn, else the last frame.
 - Play, in the middle of the picture, makes a draft of the whole video, end card
   included, and plays it in its place, with the player's bar to move to any moment. The
-  draft is the real video made small: at the preview's size, 15 frames a second and a
-  low bitrate, by the same code as Render. While it is made, the picture shows how far it
+  draft is the real video made small: at the preview's size but no more than 720 pixels on
+  its longer side (a larger one takes much longer: measured on a desktop, a 30-second draft
+  took 0.8 s at 480 pixels, 1.3 s at 720 and 3.9 s at 1920), 15 frames a second and a low
+  bitrate, by the same code as Render. While it is made, the picture shows how far it
   is, with Cancel. Any change of settings goes back to the picture until Play is pressed
   again; the draft stays while the settings stay the same, also from one section to the
   other and while popups open and close.
 - In the Overlay and Ending sections, where things are arranged on the picture, the
   preview opens on the still. Play shows the draft (made then, or the one already made for
-  these settings) and its corner button Edit goes back to the still. In Ending the draft
+  these settings) and Edit, in the band over it, goes back to the still. In Ending the draft
   starts 2 s before the replay ends and loops back there, so each try shows the finish and
   the cards at once; the player's bar still reaches the start. Nothing is drawn or
   played in the background: a draft is made only when Play is pressed. The engine draws frames forward only, so a video is what lets a person move back

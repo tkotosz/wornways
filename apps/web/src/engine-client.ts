@@ -243,7 +243,7 @@ export class EngineClient {
   makeVideo(
     settings: SettingsInput,
     onProgress: (progress: Progress) => void,
-    { draft = false } = {},
+    { draft }: { draft?: { longSide: number } } = {},
   ): { result: Promise<{ video: Blob; report: VideoReport }>; cancel: () => void } {
     const id = this.nextId++;
     const result = this.send(
@@ -261,11 +261,13 @@ export class EngineClient {
   }
 
   /**
-   * Draws a still of the video, small, as a preview: its last frame, or its ending (see
-   * `PosterScene`), with where the last frame's blocks were drawn; `cancel` stops it.
+   * Draws a still of the video as a preview, its longer side `longSide` pixels at most: its
+   * last frame, or its ending (see `PosterScene`), with where the last frame's blocks were
+   * drawn; `cancel` stops it.
    */
   makePoster(
     settings: SettingsInput,
+    longSide: number,
     scene: PosterScene = 'replay',
     bare = false,
   ): { result: Promise<Poster>; cancel: () => void } {
@@ -277,6 +279,7 @@ export class EngineClient {
       source: this.source,
       scene,
       bare,
+      longSide,
     }).then((reply) => {
       if (reply.type === 'poster-made') {
         const { type: _, id: __, ...poster } = reply;
