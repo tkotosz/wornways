@@ -112,8 +112,8 @@ connection ended asks to connect again.
    Ride with GPS, which list a period at a time, start on this month (Strava with none
    ticked). The files' choice is remembered for the next visit, the services' for the tab,
    and the demo's starts fresh. Above the filters, the source
-   in use, with links to manage what it keeps ("Manage files", "Manage connection") and to
-   switch it ("Switch source"). The filters (the "Which activities" settings): period with shortcuts and a
+   in use on the same card as its page's (its drawing, its name, what it holds, with a link
+   to manage what it keeps: "Manage files", "Manage connection"), with Switch source beside it. The filters (the "Which activities" settings): period with shortcuts and a
    calendar for custom days, sports (offered only when the period has them, with "All"),
    and two place filters, "Starts near a place" and "Ends near a place". Each opens its own
    panel, where the place is set in one field: a place clicked on the map shown under it

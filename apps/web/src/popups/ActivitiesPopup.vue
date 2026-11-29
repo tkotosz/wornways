@@ -9,6 +9,7 @@ import ActivityGrid from '../components/ActivityGrid.vue';
 import AppPopup from '../components/AppPopup.vue';
 import DemoGuide from '../components/DemoGuide.vue';
 import LoadingStatus from '../components/LoadingStatus.vue';
+import SourceCard from '../components/SourceCard.vue';
 import type { EngineClient } from '../engine-client.ts';
 import { countText } from '../format.ts';
 import type { ActivitySummary, MatchReport, Source } from '../messages.ts';
@@ -41,11 +42,12 @@ const emit = defineEmits<{
   retry: [];
 }>();
 
-const SOURCE_LABELS: Record<Source, string> = {
-  files: 'Files on this device',
-  strava: 'Strava',
-  rwgps: 'Ride with GPS',
-  demo: 'Demo: made-up activities in Mallorca',
+/** Under the source's name, on its card at the top: what it holds. */
+const SOURCE_NOTES: Record<Source, string> = {
+  files: 'On this device',
+  strava: 'Your activities',
+  rwgps: 'Your trips',
+  demo: 'Made-up activities',
 };
 
 const byId = computed(() => new Map(props.library.map((a) => [a.id, a])));
@@ -68,13 +70,17 @@ const usable = computed(
     @close="emit('close')"
     @menu="emit('menu')"
   >
-    <p class="muted source" data-testid="source">
-      Current source: {{ SOURCE_LABELS[source] }}
-      <button v-if="manage" type="button" class="link" @click="emit('store')">
-        {{ manage }}
-      </button>
-      <button type="button" class="link" @click="emit('switch')">Switch source</button>
-    </p>
+    <SourceCard
+      data-testid="source"
+      :source="source"
+      :note="SOURCE_NOTES[source]"
+      @switch="emit('switch')"
+    >
+      <template v-if="manage">
+        ·
+        <button type="button" class="link" @click="emit('store')">{{ manage }}</button>
+      </template>
+    </SourceCard>
     <DemoGuide v-if="source === 'demo'" />
     <ActivityFilters
       v-model="choice"
@@ -119,13 +125,3 @@ const usable = computed(
     </template>
   </AppPopup>
 </template>
-
-<style scoped>
-.source {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0 0 0.5rem;
-}
-</style>
