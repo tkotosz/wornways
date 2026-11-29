@@ -31,9 +31,7 @@ test('tries the demo, makes a video of it, and stores nothing on this device', a
   await offlineMap(context);
   await page.goto('/');
   await startDemo(page);
-  await expect(page.getByTestId('source')).toContainText(
-    'Current source: Demo: made-up activities in Mallorca',
-  );
+  await expect(page.getByTestId('source')).toContainText('DemoMade-up activities');
   const count = page.getByTestId('chosen-count');
   await expect(count).toContainText('25 of 25 activities selected');
   await expect(page.getByTestId('demo-guide')).toContainText('Things to try');
@@ -82,7 +80,7 @@ test('offers the demo next to the files on this device, and keeps them apart', a
   // after a reload.
   await switchSource(page);
   await pickSource(page, 'files');
-  await expect(page.getByTestId('source')).toContainText('Files on this device');
+  await expect(page.getByTestId('source')).toContainText('FilesOn this device');
   await pickPeriod(page);
   await expect(page.getByTestId('chosen-count')).toContainText('1 of 1 activity');
   // The files' choice is remembered: a reload goes straight to editing it.

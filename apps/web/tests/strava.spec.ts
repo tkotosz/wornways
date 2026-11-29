@@ -265,7 +265,7 @@ test.describe('Strava on a phone', () => {
     await pickSource(page, 'files');
     // Choosing files keeps the Strava connection and its cached tracks for their two hours.
     await expect(page.getByTestId('result')).toHaveCount(0);
-    await expect(page.getByTestId('source')).toContainText('Files on this device');
+    await expect(page.getByTestId('source')).toContainText('FilesOn this device');
     expect(
       await page.evaluate(
         "caches.keys().then((names) => names.some((name) => name.startsWith('wornways-strava-')))",

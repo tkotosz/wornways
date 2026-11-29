@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// The source in use, at the top of its page: its drawing, its name and a line about it, with
-// Switch source beside them, where it is seen first.
+// The source in use, at the top of its page and of the activities: its drawing, its name and
+// a line about it (with what the page puts after it, such as a link), with Switch source
+// beside them, where it is seen first.
 import type { Source } from '../messages.ts';
 import { SOURCE_NAMES } from '../sources.ts';
 import SourceIcon from './SourceIcon.vue';
@@ -18,7 +19,7 @@ const emit = defineEmits<{ switch: [] }>();
     <SourceIcon class="logo" :source="source" />
     <div class="who">
       <b>{{ SOURCE_NAMES[source] }}</b>
-      <span>{{ note }}</span>
+      <span>{{ note }}<slot /></span>
     </div>
     <button type="button" class="secondary switch" @click="emit('switch')">Switch source</button>
   </div>
