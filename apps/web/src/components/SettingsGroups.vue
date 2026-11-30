@@ -75,9 +75,21 @@ const showsTotals = computed(
       startingValue(adjustments.value, props.count, 'totals-card')) === true,
 );
 
-/** Whether a setting's row shows: the totals card switched off shows only its switch. */
+/** Whether the camera moves: a fixed one has no zoom to set. */
+const movingCamera = computed(
+  () =>
+    (adjustments.value['camera'] ??
+      startingValue(adjustments.value, props.count, 'camera') ??
+      'zoom') !== 'fixed',
+);
+
+/**
+ * Whether a setting's row shows: the totals card switched off shows only its switch, and a
+ * fixed camera has no zoom.
+ */
 const shown = (group: Panel, name: string) =>
-  group !== 'totals' || name === 'totals-card' || showsTotals.value;
+  (name !== 'camera-zoom' || movingCamera.value) &&
+  (group !== 'totals' || name === 'totals-card' || showsTotals.value);
 /** A setting's value in words, for its row: "30 s", "Day", "Activities, Kilometers". */
 function valueText(setting: SettingDefinition): string {
   if (setting.kind.type === 'number') return sliderValue(setting);

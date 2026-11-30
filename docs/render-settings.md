@@ -122,6 +122,7 @@ Trimmed exports default to the filename `replay.mp4`.
 | Setting           | CLI flag             | Values                                                                                                   | Default                    |
 | ----------------- | -------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------- |
 | Camera            | `--camera`           | `zoom`, `fixed` or `follow`                                                                              | `zoom`                     |
+| Camera zoom       | `--camera-zoom`      | 50–200 %                                                                                                 | 100                        |
 | Street map        | `--map` / `--no-map` | on/off                                                                                                   | on                         |
 | Frame size        | `--size`             | `WxH`, presets: story 1080x1920, square 1080x1080, landscape 1920x1080                                   | story                      |
 | Frames per second | `--fps`              | 24, 30, 60                                                                                               | 30                         |
@@ -157,6 +158,13 @@ time shared by distance. During a group overlap the camera moves to the latest a
 to start. Races use the zoom-out camera, and so do videos whose activities are drawn for
 less than a second each (typically a year or more), where following would jump from one
 activity to the next every few frames.
+
+Camera zoom scales how close a moving camera gets: at 200% the follow camera is twice as
+close to each route as it would choose, at 50% it shows twice as much; the zoom camera's
+first close-up is scaled the same way (never closer than 64 times the whole view). Both
+still pull back to the whole replay at the end. The fixed camera ignores it. In the web app
+it sits under the camera in Fine-tune playback, is hidden while the camera is fixed, and
+changing it keeps the preset.
 
 ### Widgets
 

@@ -33,6 +33,7 @@ describe('parseSettings', () => {
       endPause: 0,
       trimRadius: 0,
       camera: 'zoom',
+      cameraZoom: 100,
       map: true,
       title: null,
       width: 1080,
@@ -73,6 +74,8 @@ describe('parseSettings', () => {
   });
 
   it('reads an end pause of 0 to 10 seconds, halves included', () => {
+    expect(parseSettings({ 'camera-zoom': '150' }).cameraZoom).toBe(150);
+    expect(() => parseSettings({ 'camera-zoom': '300' })).toThrow('from 50 to 200');
     expect(parseSettings({ 'end-pause': '2.5' }).endPause).toBe(2.5);
     expect(parseSettings({ 'end-pause': '10' }).endPause).toBe(10);
     expect(() => parseSettings({ 'end-pause': '11' })).toThrow('from 0 to 10');

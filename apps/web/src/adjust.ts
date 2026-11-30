@@ -68,7 +68,9 @@ const presetKey = (count: ActivityCount) => (count === 'one' ? 'preset-one' : 'p
 // The end pause is set in the Ending section, outside the playback a preset decides.
 const PLAYBACK_SETTINGS = SETTINGS.filter(
   ({ group, name }) =>
-    (group === 'timing' && name !== 'preset' && name !== 'end-pause') || name === 'camera',
+    (group === 'timing' && name !== 'preset' && name !== 'end-pause') ||
+    name === 'camera' ||
+    name === 'camera-zoom',
 ).map(({ name }) => name);
 const adjustmentKey = (name: string, count: ActivityCount) =>
   count === 'one' && PLAYBACK_SETTINGS.includes(name) ? `one-${name}` : name;
@@ -247,6 +249,7 @@ const LABELS: Record<string, string> = {
   duration: 'Video duration',
   size: 'Size',
   map: 'Street map',
+  'camera-zoom': 'Zoom',
 };
 
 /** The words shown for a choice's values. */
@@ -290,6 +293,9 @@ const HINTS: Record<string, string> = {
   camera:
     'Follows the moving route and pulls back at the end. Activities within each group ' +
     'play in turn with this camera. Races, and activities too short to follow, use Zooms out.',
+  'camera-zoom':
+    'How close the camera gets while it follows the route, or where Zooms out starts: above ' +
+    '100% closer, below it wider. It still pulls back to every route at the end.',
   'end-pause':
     'How long the finished picture stays on screen at the end, before the totals and the ' +
     'end card. Added to the video’s length.',
@@ -309,6 +315,7 @@ const STEPS: Record<string, number> = {
   overlap: 10,
   'end-pause': 0.5,
   'trim-radius': 50,
+  'camera-zoom': 10,
 };
 
 export const settingLabel = (setting: SettingDefinition) => LABELS[setting.name] ?? setting.label;
@@ -330,7 +337,7 @@ export type Panel =
 const PANELS: Record<Panel, string[]> = {
   // The video's length has a control of its own above Fine-tune playback.
   timing: ['group', 'share', 'group-pace', 'overlap', 'pace'],
-  camera: ['camera'],
+  camera: ['camera', 'camera-zoom'],
   privacy: ['trim-radius'],
   map: ['map'],
   units: ['units'],
