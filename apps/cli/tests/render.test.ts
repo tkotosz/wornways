@@ -139,10 +139,14 @@ describe('zoom levels', () => {
     const released = () => canvases.filter((canvas) => canvas.width === 1).length;
 
     renderer.renderFrame(0);
-    expect(released()).toBe(0);
+    // Each level's map is drawn once and its canvas given back; the level keeps tiles of it.
+    expect(released()).toBe(levels);
     for (let frame = 1; frame < renderer.replayFrames; frame++) renderer.renderFrame(frame);
-    // Every level but the widest: its heat canvas and its map with the heat on it.
-    expect(released()).toBe(2 * (levels - 1));
+    // Every level but the widest gives back its tiles, each a heat canvas and a map with the
+    // heat on it; the widest keeps the ones it shows.
+    const tilesReleased = released() - levels;
+    expect(tilesReleased).toBeGreaterThanOrEqual(2 * (levels - 1));
+    expect(tilesReleased % 2).toBe(0);
   });
 
   it('refuse any other frame when set up for the last one', async () => {

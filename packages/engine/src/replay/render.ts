@@ -77,6 +77,10 @@ export interface Context2DLike {
   shadowOffsetX: number;
   shadowOffsetY: number;
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
+  save(): void;
+  restore(): void;
+  rect(x: number, y: number, w: number, h: number): void;
+  clip(): void;
   beginPath(): void;
   closePath(): void;
   moveTo(x: number, y: number): void;
@@ -350,9 +354,33 @@ type Rect = { x0: number; y0: number; x1: number; y1: number };
 type RoutePiece = Rect & { xy: number[] };
 
 /**
- * The scene at one zoom level. Level pixel q shows base-view pixel q / k + (ox, oy).
- * Routes accumulate as pass counts on `heat`; `composed` is the map with the coloured heat
- * on top, brought up to date lazily for the rectangles in `dirty`.
+ * A square of a zoom level with canvases of its own. Routes accumulate as pass counts on
+ * `heat`; `composed` is the map with the coloured heat on top, brought up to date lazily
+ * for the rectangles in `dirty`.
+ *
+ * A canvas costs about its whole size each time it is read back or drawn after a change,
+ * so a level is cut into tiles: a new piece of route touches one or two, and a frame draws
+ * only those it shows. Each tile's canvases reach `TILE_GUTTER` pixels into its
+ * neighbours, so that the smoothing where it is drawn scaled finds the same pixels there
+ * as one canvas for the whole level would.
+ */
+type LevelTile = {
+  /** Where the tile's canvases start on the level, gutter included, and their size. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  heat: CanvasLike;
+  heatCtx: Context2DLike;
+  composed: CanvasLike;
+  composedCtx: Context2DLike;
+  /** What changed since the tile was last shown, in the tile's pixels. */
+  dirty: Rect[];
+};
+
+/**
+ * The scene at one zoom level. Level pixel q shows base-view pixel q / k + (ox, oy). `map`
+ * holds the map's pixels, which the tiles start from and are recoloured over.
  */
 type Level = {
   width: number;
@@ -360,14 +388,18 @@ type Level = {
   k: number;
   ox: number;
   oy: number;
-  heat: CanvasLike;
-  heatCtx: Context2DLike;
-  composed: CanvasLike;
-  composedCtx: Context2DLike;
   map: Uint8ClampedArray;
   labels: MapLabel[];
-  dirty: Rect[];
+  columns: number;
+  rows: number;
+  /** Made when first shown, so a part of the map no frame shows costs nothing more. */
+  tiles: (LevelTile | undefined)[];
 };
+
+/** A level's tiles are this many pixels square; see `LevelTile`. */
+const TILE_SIZE = 512;
+/** How far a tile's canvases reach into its neighbours, in pixels. */
+const TILE_GUTTER = 4;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const smoothstep = (f: number) => f * f * (3 - 2 * f);
@@ -579,25 +611,68 @@ export function createRenderer(
       }
     }
     const map = composedCtx.getImageData(0, 0, lv.width, lv.height).data;
-
-    const heat = createCanvas(lv.width, lv.height);
-    const heatCtx = heat.getContext('2d', readback) as Context2DLike;
-    prepareHeat(heatCtx, lv.width, lv.height);
-    heatCtx.setTransform(k, 0, 0, k, -ox * k, -oy * k);
+    // The tiles start from the map's pixels; the canvas it was drawn on is not needed again.
+    composed.width = 1;
+    composed.height = 1;
+    const columns = Math.ceil(lv.width / TILE_SIZE);
+    const rows = Math.ceil(lv.height / TILE_SIZE);
     return {
       width: lv.width,
       height: lv.height,
       k,
       ox,
       oy,
+      map,
+      labels,
+      columns,
+      rows,
+      tiles: new Array<LevelTile | undefined>(columns * rows).fill(undefined),
+    };
+  }
+
+  /**
+   * A level's tile, made the first time it is shown: the map, with every piece of route
+   * stroked so far, to be recoloured where they lie when it is shown.
+   */
+  function tileOf(level: Level, column: number, row: number): LevelTile {
+    const index = row * level.columns + column;
+    const existing = level.tiles[index];
+    if (existing) return existing;
+    const x = Math.max(0, column * TILE_SIZE - TILE_GUTTER);
+    const y = Math.max(0, row * TILE_SIZE - TILE_GUTTER);
+    const width = Math.min(level.width, (column + 1) * TILE_SIZE + TILE_GUTTER) - x;
+    const height = Math.min(level.height, (row + 1) * TILE_SIZE + TILE_GUTTER) - y;
+    const heat = createCanvas(width, height);
+    const heatCtx = heat.getContext('2d', readback) as Context2DLike;
+    prepareHeat(heatCtx, width, height);
+    const k = level.k;
+    heatCtx.setTransform(k, 0, 0, k, -level.ox * k - x, -level.oy * k - y);
+    // No readback hint: this canvas is only written and shown. With the hint a browser
+    // keeps it in memory, and uploads it whole to the GPU every time it changed and is
+    // drawn onto the frame.
+    const composed = createCanvas(width, height);
+    const composedCtx = composed.getContext('2d') as Context2DLike;
+    // Where no route has passed, the recoloured map is the map itself.
+    const image = composedCtx.getImageData(0, 0, width, height);
+    for (let row = 0; row < height; row++) {
+      const from = ((y + row) * level.width + x) * 4;
+      image.data.set(level.map.subarray(from, from + width * 4), row * width * 4);
+    }
+    composedCtx.putImageData(image, 0, 0);
+    const tile: LevelTile = {
+      x,
+      y,
+      width,
+      height,
       heat,
       heatCtx,
       composed,
       composedCtx,
-      map,
-      labels,
       dirty: [],
     };
+    level.tiles[index] = tile;
+    for (const piece of history) strokeTile(level, tile, piece);
+    return tile;
   }
 
   // Without windows, every level covers all that is shown at its zoom, and a level is kept
@@ -628,10 +703,13 @@ export function createRenderer(
   function releaseLevel(i: number): void {
     const level = levels[i];
     if (!level) return;
-    level.heat.width = 1;
-    level.heat.height = 1;
-    level.composed.width = 1;
-    level.composed.height = 1;
+    for (const tile of level.tiles) {
+      if (!tile) continue;
+      tile.heat.width = 1;
+      tile.heat.height = 1;
+      tile.composed.width = 1;
+      tile.composed.height = 1;
+    }
     levels[i] = undefined;
   }
 
@@ -639,19 +717,25 @@ export function createRenderer(
   function releaseLevelsBefore(index: number): void {
     for (let i = 0; i < lastShown.length; i++) if (lastShown[i] < index) releaseLevel(i);
   }
-  // Windows opened later need the route as it was originally stroked, including where
-  // pieces meet. Replaying the same pieces preserves pass counts at those joins.
+  // Tiles made later (a level's first frames on a part of the map, or a window that opens)
+  // need the route as it was originally stroked, including where pieces meet. Replaying
+  // the same pieces preserves pass counts at those joins.
   const history: RoutePiece[] = [];
 
-  function strokePiece(level: Level, piece: RoutePiece): void {
-    const rect = {
-      x0: (piece.x0 - level.ox) * level.k - pad,
-      y0: (piece.y0 - level.oy) * level.k - pad,
-      x1: (piece.x1 - level.ox) * level.k + pad,
-      y1: (piece.y1 - level.oy) * level.k + pad,
-    };
-    if (rect.x1 < 0 || rect.y1 < 0 || rect.x0 > level.width || rect.y0 > level.height) return;
-    const c = level.heatCtx;
+  /** Where a piece of route touches a level, in its pixels, with room for the glow. */
+  const pieceRect = (level: Level, piece: RoutePiece): Rect => ({
+    x0: (piece.x0 - level.ox) * level.k - pad,
+    y0: (piece.y0 - level.oy) * level.k - pad,
+    x1: (piece.x1 - level.ox) * level.k + pad,
+    y1: (piece.y1 - level.oy) * level.k + pad,
+  });
+
+  /** Adds a piece of route to a tile, if it touches it. */
+  function strokeTile(level: Level, tile: LevelTile, piece: RoutePiece): void {
+    const r = pieceRect(level, piece);
+    const rect = { x0: r.x0 - tile.x, y0: r.y0 - tile.y, x1: r.x1 - tile.x, y1: r.y1 - tile.y };
+    if (rect.x1 < 0 || rect.y1 < 0 || rect.x0 > tile.width || rect.y0 > tile.height) return;
+    const c = tile.heatCtx;
     c.beginPath();
     // Points closer together than this level can show are left out. They add no detail,
     // and with the noise of a GPS track between them they bend the line back and forth:
@@ -663,7 +747,22 @@ export function createRenderer(
       c.strokeStyle = s.style;
       c.stroke();
     }
-    markDirty(level, rect);
+    markDirty(tile, rect);
+  }
+
+  /** Adds a piece of route to the tiles of a level made so far; the others replay it later. */
+  function strokePiece(level: Level, piece: RoutePiece): void {
+    const r = pieceRect(level, piece);
+    if (r.x1 < 0 || r.y1 < 0 || r.x0 > level.width || r.y0 > level.height) return;
+    const c0 = Math.max(0, Math.floor((r.x0 - TILE_GUTTER) / TILE_SIZE));
+    const c1 = Math.min(level.columns - 1, Math.floor((r.x1 + TILE_GUTTER) / TILE_SIZE));
+    const r0 = Math.max(0, Math.floor((r.y0 - TILE_GUTTER) / TILE_SIZE));
+    const r1 = Math.min(level.rows - 1, Math.floor((r.y1 + TILE_GUTTER) / TILE_SIZE));
+    for (let row = r0; row <= r1; row++)
+      for (let column = c0; column <= c1; column++) {
+        const tile = level.tiles[row * level.columns + column];
+        if (tile) strokeTile(level, tile, piece);
+      }
   }
 
   const frame = createCanvas(W, H);
@@ -746,14 +845,14 @@ export function createRenderer(
   };
   let nextFrame = 0;
 
-  function markDirty(level: Level, r: Rect): void {
+  function markDirty(tile: LevelTile, r: Rect): void {
     const x0 = Math.max(0, Math.floor(r.x0));
     const y0 = Math.max(0, Math.floor(r.y0));
-    const x1 = Math.min(level.width, Math.ceil(r.x1));
-    const y1 = Math.min(level.height, Math.ceil(r.y1));
+    const x1 = Math.min(tile.width, Math.ceil(r.x1));
+    const y1 = Math.min(tile.height, Math.ceil(r.y1));
     if (x0 >= x1 || y0 >= y1) return;
     // Merge with an overlapping rectangle so busy areas are recoloured once, not per track.
-    for (const d of level.dirty) {
+    for (const d of tile.dirty) {
       if (x0 <= d.x1 && x1 >= d.x0 && y0 <= d.y1 && y1 >= d.y0) {
         d.x0 = Math.min(d.x0, x0);
         d.y0 = Math.min(d.y0, y0);
@@ -762,19 +861,19 @@ export function createRenderer(
         return;
       }
     }
-    level.dirty.push({ x0, y0, x1, y1 });
+    tile.dirty.push({ x0, y0, x1, y1 });
   }
 
-  /** Recolours what changed on a level since it was last shown. */
-  function flush(level: Level): void {
-    for (const r of level.dirty) {
+  /** Recolours what changed on a tile since it was last shown. */
+  function flush(level: Level, tile: LevelTile): void {
+    for (const r of tile.dirty) {
       const w = r.x1 - r.x0;
       const h = r.y1 - r.y0;
-      const image = level.heatCtx.getImageData(r.x0, r.y0, w, h);
-      composeHeat(ramp, image.data, w, h, level.map, level.width, r.x0, r.y0);
-      level.composedCtx.putImageData(image, r.x0, r.y0);
+      const image = tile.heatCtx.getImageData(r.x0, r.y0, w, h);
+      composeHeat(ramp, image.data, w, h, level.map, level.width, tile.x + r.x0, tile.y + r.y0);
+      tile.composedCtx.putImageData(image, r.x0, r.y0);
     }
-    level.dirty.length = 0;
+    tile.dirty.length = 0;
   }
 
   /** Moves every head to where it is at time `t` and adds the new piece of route to every level. */
@@ -854,8 +953,8 @@ export function createRenderer(
       }
       if (bx0 === bx1 && by0 === by1) continue; // standing still
 
-      const added = { xy: windows ? piece.slice() : piece, x0: bx0, y0: by0, x1: bx1, y1: by1 };
-      if (windows) history.push(added);
+      const added = { xy: piece.slice(), x0: bx0, y0: by0, x1: bx1, y1: by1 };
+      history.push(added);
       for (const level of levels) if (level) strokePiece(level, added);
     }
   }
@@ -882,17 +981,45 @@ export function createRenderer(
       for (const i of a === b ? [a] : [a, b]) {
         if (levels[i]) continue;
         const { view, tiles } = windows[i][windowIndices[i]];
-        const level = createLevel(view, tiles);
-        for (const piece of history) strokePiece(level, piece);
-        levels[i] = level;
+        levels[i] = createLevel(view, tiles);
       }
     }
+    // Each tile the frame shows, clipped to whole pixels of the frame where its own part
+    // of the level falls, so that tiles meet without a seam or an overlap.
     const drawLevel = (level: Level, alpha: number) => {
-      flush(level);
       const s = zoom / level.k;
-      ctx.setTransform(s, 0, 0, s, tx + level.ox * zoom, ty + level.oy * zoom);
+      const left = tx + level.ox * zoom;
+      const top = ty + level.oy * zoom;
+      const step = TILE_SIZE * s;
+      const c0 = Math.max(0, Math.floor(-left / step));
+      const c1 = Math.min(level.columns - 1, Math.floor((W - left) / step));
+      const r0 = Math.max(0, Math.floor(-top / step));
+      const r1 = Math.min(level.rows - 1, Math.floor((H - top) / step));
       ctx.globalAlpha = alpha;
-      ctx.drawImage(level.composed, 0, 0);
+      for (let row = r0; row <= r1; row++)
+        for (let column = c0; column <= c1; column++) {
+          const x0 = Math.max(0, Math.round(left + column * step));
+          const x1 = Math.min(
+            W,
+            Math.round(left + Math.min(level.width, (column + 1) * TILE_SIZE) * s),
+          );
+          const y0 = Math.max(0, Math.round(top + row * step));
+          const y1 = Math.min(
+            H,
+            Math.round(top + Math.min(level.height, (row + 1) * TILE_SIZE) * s),
+          );
+          if (x1 <= x0 || y1 <= y0) continue;
+          const tile = tileOf(level, column, row);
+          flush(level, tile);
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.beginPath();
+          ctx.rect(x0, y0, x1 - x0, y1 - y0);
+          ctx.clip();
+          ctx.setTransform(s, 0, 0, s, left + tile.x * s, top + tile.y * s);
+          ctx.drawImage(tile.composed, 0, 0);
+          ctx.restore();
+        }
     };
     drawLevel(levels[a]!, 1);
     if (b !== a) drawLevel(levels[b]!, smoothstep(frac));
