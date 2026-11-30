@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@wornways/engine": "0.0.0",
-    "maplibre-gl": "6.18.0",
-    "mediabunny": "1.66.0",
-    "vue": "3.5.45"
+    "maplibre-gl": "6.19.0",
+    "mediabunny": "1.66.2",
+    "vue": "3.5.46"
   },
   "devDependencies": {
     "@vitejs/plugin-basic-ssl": "2.3.0",
