@@ -19,6 +19,8 @@ const SMOOTHING_S = 1;
 const LEASH = 0.6;
 /** Seconds at the end over which the camera pulls back to show the whole route. */
 const PULL_BACK_S = 2;
+/** The camera's zoom never goes closer than this, whatever the zoom setting asks. */
+const MAX_ZOOM = 64;
 /** Standard deviation, in seconds, of the Gaussian that eases the zoom between tracks. */
 const ZOOM_SMOOTHING_S = 0.6;
 /** A jump between tracks at least this share of the frame's width on screen gets a glide. */
@@ -74,8 +76,9 @@ function gaussianBlur(src: Float64Array, sigma: number): Float64Array {
  * faster than the smoothing allows, the path is pulled towards it until the head stays
  * within `LEASH` of the middle. Each followed track gets the zoom at which the map never
  * scrolls faster than `PAN_RATE` (`SINGLE_PAN_RATE` for one track) frame widths per second, rounded down to a power of two
- * from 2x up; between tracks the zoom eases from one to the next, starting early enough
- * never to be closer than allowed.
+ * from 2x up, then scaled by `options.zoom` (1: as planned; 2: twice as close; 0.5: half);
+ * between tracks the zoom eases from one to the next, starting early enough never to be
+ * closer than allowed.
  *
  * Activities drawn at the same time cannot be followed: on a race timeline this throws.
  */
@@ -84,6 +87,7 @@ export function followRouteCamera(
   timeline: Timeline,
   view: View,
   fps: number,
+  options: { zoom?: number } = {},
 ): CameraPath {
   if (timeline.mode === 'race')
     throw new Error('The follow camera needs activities drawn one after another');
@@ -168,6 +172,7 @@ export function followRouteCamera(
       speeds.length >= fps / 2 ? Math.max(speeds[Math.floor(speeds.length * 0.95)], average) : 0;
     let z = Math.min(closest, fast > 0 ? (panRate * view.width) / fast : closest);
     if (z >= 2) z = 2 ** Math.floor(Math.log2(z));
+    z = Math.min(MAX_ZOOM, z * (options.zoom ?? 1));
     allowed.fill(Math.log(Math.max(1, z)), from, to);
   }
   // From one zoom to the next smoothly, never closer than any stretch nearby allows: each

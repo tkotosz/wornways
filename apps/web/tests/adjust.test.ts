@@ -88,7 +88,7 @@ describe('the settings offered', () => {
     expect(names('pause')).toEqual(['end-pause']);
     expect(names('watermark')).toEqual(['watermark']);
     expect(names('end-card')).toEqual(['end-card']);
-    expect(names('camera')).toEqual(['camera']);
+    expect(names('camera')).toEqual(['camera', 'camera-zoom']);
     expect(names('map')).toEqual(['map']);
     expect(names('totals')).toEqual(['totals-card']);
   });

@@ -65,6 +65,8 @@ export type RenderSettings = {
 
   // Look
   camera: 'zoom' | 'fixed' | 'follow';
+  /** How close a moving camera gets, in percent of its usual zoom; 100: as usual. */
+  cameraZoom: number;
   map: boolean;
   width: number;
   height: number;
@@ -348,6 +350,17 @@ export const SETTINGS: readonly SettingDefinition[] = [
       'whole area from the first frame. follow: track the moving end of each route, then ' +
       'pull back to show every route. Races, and activities drawn for under a second each, ' +
       'use zoom.',
+  },
+  {
+    name: 'camera-zoom',
+    label: 'Camera zoom',
+    group: 'look',
+    kind: { type: 'number', min: 50, max: 200, unit: '%' },
+    default: '100',
+    help:
+      'How close the moving camera gets, in percent of its usual zoom: 200 is twice as ' +
+      'close, 50 shows twice as much. For follow, the zoom on each route; for zoom, the ' +
+      'close-up it starts from. Every camera still ends on the whole replay; fixed ignores it.',
   },
   {
     name: 'map',
@@ -725,6 +738,7 @@ export function parseSettings(input: SettingsInput): RenderSettings {
     endPause: number('end-pause'),
     trimRadius: number('trim-radius'),
     camera: choice<RenderSettings['camera']>('camera'),
+    cameraZoom: number('camera-zoom'),
     units: choice<RenderSettings['units']>('units'),
     layout: choice<RenderSettings['layout']>('layout'),
     totalsLayout: choice<RenderSettings['totalsLayout']>('totals-layout'),

@@ -22,6 +22,8 @@ export type CameraOptions = {
   lookahead?: number;
   /** Half-width in seconds of the moving average that smooths the motion. */
   smoothing?: number;
+  /** How much closer the close-up is than planned: 1 as planned, 2 twice as close. */
+  zoom?: number;
 };
 
 /**
@@ -110,14 +112,18 @@ export function followCamera(
 
   // The two ends of the motion: a close-up on where things start, and the base view.
   const g0 = at(0);
+  const scale = options.zoom ?? 1;
   const startZoom = Math.min(
-    closest,
+    64,
+    closest * scale,
     Math.max(
       1,
-      Math.min(
+      (Math.min(
         area.w / Math.max(ext[2][g0] - ext[0][g0], 1e-6),
         area.h / Math.max(ext[3][g0] - ext[1][g0], 1e-6),
-      ) / 1.2,
+      ) /
+        1.2) *
+        scale,
     ),
   );
   const path: CameraPath = {

@@ -88,9 +88,9 @@ export async function prepareReplay(
   const cameraMode = plan.camera;
   const camera =
     cameraMode === 'follow'
-      ? followRouteCamera(tracks, plan.timeline, view, fps)
+      ? followRouteCamera(tracks, plan.timeline, view, fps, { zoom: settings.cameraZoom / 100 })
       : cameraMode === 'zoom'
-        ? followCamera(tracks, plan.timeline, view, { fps })
+        ? followCamera(tracks, plan.timeline, view, { fps, zoom: settings.cameraZoom / 100 })
         : undefined;
   let levelWindows: RenderOptions['levelWindows'];
   if (cameraMode === 'follow') levelWindows = { levels: mapLevelWindows(view, camera!) };

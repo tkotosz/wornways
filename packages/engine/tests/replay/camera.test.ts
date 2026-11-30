@@ -28,6 +28,16 @@ describe('followCamera', () => {
     expect(zoom.at(-1)).toBeCloseTo(1, 2);
   });
 
+  it('starts closer with a higher zoom setting', () => {
+    const closer = followCamera(tracks, timeline, fitView(tracks, 1080, 1920), {
+      fps: 30,
+      zoom: 2,
+    });
+    expect(closer.maxZoom).toBeCloseTo(2 * camera.maxZoom, 3);
+    expect(closer.zoom[0]).toBeGreaterThan(zoom[0]! * 1.3);
+    expect(closer.zoom.at(-1)).toBeCloseTo(1, 2);
+  });
+
   it('only ever pulls back', () => {
     for (let f = 1; f < zoom.length; f++) expect(zoom[f]).toBeLessThanOrEqual(zoom[f - 1]! + 1e-6);
   });
@@ -45,6 +55,18 @@ describe('followRouteCamera', () => {
     expect(camera.zoom[120]).toBe(camera.zoom[240]);
     expect(camera.tx[120]! - camera.tx[240]!).toBeGreaterThan(view.width / 2);
     expect([camera.zoom.at(-1), camera.tx.at(-1), camera.ty.at(-1)]).toEqual([1, 0, 0]);
+  });
+
+  it('scales its zoom by the zoom setting', () => {
+    const tracks = [longRoute()];
+    const timeline = chronologicalTimeline([30_000], { duration: 20 });
+    const view = fitView(tracks, 1080, 1920);
+    const usual = followRouteCamera(tracks, timeline, view, fps);
+    const closer = followRouteCamera(tracks, timeline, view, fps, { zoom: 1.5 });
+    const wider = followRouteCamera(tracks, timeline, view, fps, { zoom: 0.5 });
+    expect(closer.zoom[120]).toBeCloseTo(1.5 * usual.zoom[120]!, 4);
+    expect(wider.zoom[120]).toBeCloseTo(0.5 * usual.zoom[120]!, 4);
+    expect(closer.zoom.at(-1)).toBe(1);
   });
 
   it('widens for a distant activity and keeps each active map window in bounds', () => {
