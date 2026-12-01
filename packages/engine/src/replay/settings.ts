@@ -64,7 +64,7 @@ export type RenderSettings = {
   trimRadius: number;
 
   // Look
-  camera: 'zoom' | 'fixed' | 'follow';
+  camera: 'zoom' | 'fixed' | 'follow' | 'home';
   /** How close a moving camera gets, in percent of its usual zoom; 100: as usual. */
   cameraZoom: number;
   map: boolean;
@@ -343,13 +343,17 @@ export const SETTINGS: readonly SettingDefinition[] = [
     name: 'camera',
     label: 'Camera',
     group: 'look',
-    kind: { type: 'choice', choices: ['zoom', 'fixed', 'follow'] },
+    kind: { type: 'choice', choices: ['zoom', 'fixed', 'follow', 'home'] },
     default: 'zoom',
     help:
       'zoom: start close and pull back smoothly as the routes spread. fixed: show the ' +
       'whole area from the first frame. follow: track the moving end of each route, then ' +
       'pull back to show every route. Races, and activities drawn for under a second each, ' +
-      'use zoom.',
+      'use zoom. home: framed on home, where most of the distance starts, its activities ' +
+      'drawn a month at a time (finer for a short selection); each activity that leaves the ' +
+      'frame is followed in turn at the same zoom, and the camera moves before each one. ' +
+      'Short and virtual activities never move it. It ends on home, and sets its own pacing, ' +
+      'so the timing settings other than the video length do not apply.',
   },
   {
     name: 'camera-zoom',
@@ -360,7 +364,8 @@ export const SETTINGS: readonly SettingDefinition[] = [
     help:
       'How close the moving camera gets, in percent of its usual zoom: 200 is twice as ' +
       'close, 50 shows twice as much. For follow, the zoom on each route; for zoom, the ' +
-      'close-up it starts from. Every camera still ends on the whole replay; fixed ignores it.',
+      'close-up it starts from; for home, home and what it follows. Zoom and follow still ' +
+      'end on the whole replay; fixed ignores it.',
   },
   {
     name: 'map',

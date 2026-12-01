@@ -3,7 +3,7 @@
 // presets are meant for several activities, one for a single activity.
 
 /** A preset's name, as the `preset` setting takes it. */
-export type Preset = 'recap' | 'all-at-once' | 'multiday-trip' | 'highlight';
+export type Preset = 'recap' | 'all-at-once' | 'multiday-trip' | 'year-review' | 'highlight';
 
 export type PresetDefinition = {
   help: string;
@@ -42,6 +42,18 @@ export const PRESETS: Record<Preset, PresetDefinition> = {
       'group-pace': 'fit',
       duration: '45',
       camera: 'follow',
+      layout: 'classic',
+    },
+  },
+  'year-review': {
+    help:
+      'a year in date order: home framed and drawn a month at a time, each activity that ' +
+      'leaves it followed in turn, then the totals',
+    activities: 'several',
+    settings: {
+      duration: '60',
+      camera: 'home',
+      'totals-card': true,
       layout: 'classic',
     },
   },

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { offlineMap } from './offline-map.ts';
 import {
   activitiesPopup,
+  openDemo,
   openSection,
   pickPeriod,
   pickSource,
@@ -166,4 +167,17 @@ test('starts on all of its activities, ready to use', async ({ page }) => {
   await pickPeriod(page, 'Last month');
   await pickPeriod(page, 'All time');
   await expect(page.getByTestId('chosen-count')).toContainText('25 of 25');
+});
+
+test('plays the demo as a year in review, home step by step', async ({ page, context }) => {
+  page.setDefaultTimeout(15_000);
+  await offlineMap(context);
+  await openDemo(page, 'Year in review');
+  await expect(page.getByRole('button', { name: 'Preset: Year in review' })).toBeVisible();
+  await openSection(page, 'Playback');
+  // The demo is a few weeks, so home plays an activity at a time, not a month.
+  await expect(page.getByTestId('pacing')).toHaveText(
+    /^This video: your year in \d+ activities at home \(25 activities\)/,
+  );
+  await expect(page.getByTestId('preview').getByRole('img')).toBeVisible();
 });

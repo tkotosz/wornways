@@ -1,0 +1,628 @@
+// The year in review, in date order, with a calm camera at one zoom all along:
+//
+// - Home, where most of the distance starts, is framed; activities that stay in its frame are
+//   drawn a month at a time.
+// - Every other activity (one that leaves home's frame, or starts outside it) is followed on
+//   its own, at the same zoom, the map scrolling under it at a steady pace (a little wider
+//   only when there is so much to follow that the pace would race). Short ones, and virtual
+//   ones (their positions lie in a game's world), never move the camera.
+// - Between steps the camera moves first and the drawing waits for it: a pan, or for a long
+//   jump a pan that zooms out on the way and back in.
+// - The video ends on home.
+
+import { trackLengthM } from '../track/clean.ts';
+import { distanceM, mercatorX, mercatorY } from '../track/geo.ts';
+import { STRIDE, type Track } from '../track/types.ts';
+import type { CameraPath } from './camera.ts';
+import { dateSpan, dayText, monthText, type DateFormat } from './formats.ts';
+import { projectTrack } from './project.ts';
+import type { Timeline, TimelineEntry } from './timeline.ts';
+import { trackArea, type View } from './view.ts';
+
+/** Activities starting this close to home's busiest start are home's. */
+const HOME_RADIUS_M = 40_000;
+/** The share of home's points left out on each side of its frame. */
+const HOME_TRIM = 0.02;
+/** Home's frame is this much wider than the box of where its activities go. */
+const HOME_MARGIN = 1.15;
+/**
+ * An activity shorter than this share of home's frame width never moves the camera: it is
+ * drawn with the step before, wherever it is.
+ */
+const FOLLOW_MIN_WIDTHS = 0.15;
+/** An activity starting at home this share of whose points lie outside its frame is followed. */
+const LEAVES_SHARE = 0.4;
+/** Following scrolls the map at this many frame widths a second, faster if the time is short… */
+const FOLLOW_WIDTHS_PER_S = 0.6;
+/** …but never faster than this: past it the camera follows wider instead. */
+const FOLLOW_MAX_WIDTHS_PER_S = 1.5;
+/** A followed activity gets at least this long. */
+const FOLLOW_MIN_S = 0.4;
+/** A month at home gets at least this long. */
+const BATCH_MIN_S = 0.5;
+/** A move between steps: at least this long, and longer the farther it goes. */
+const MOVE_MIN_S = 0.3;
+const MOVE_PER_WIDTH_S = 0.15;
+const MOVE_PER_DOUBLING_S = 0.75;
+const MOVE_MAX_S = 2.5;
+/** Moves take at most this share of the time; past it every move is shortened alike. */
+const MOVES_MAX_SHARE = 0.35;
+/** Home plays the finest grouping that still gives each group at least this long. */
+const HOME_GROUP_MIN_S = 1.5;
+/** Frames over which a small step between two followed activities is blended, not cut. */
+const BLEND_FRAMES = 6;
+/** A move shorter than this share of the frame's width is no move: the next step starts. */
+const NO_MOVE_WIDTHS = 0.05;
+/** A move longer than this many frame widths zooms out on the way, to show where it goes. */
+const ZOOM_OUT_WIDTHS = 1.5;
+/** Seconds the head's path is smoothed over while followed. */
+const FOLLOW_SMOOTHING_S = 0.25;
+const LEAD_S = 0.4;
+const HOLD_S = 2;
+/**
+ * The closest the camera gets to the base view: far, since a small home (a town a runner
+ * knows) can sit in a year that reaches across a continent.
+ */
+const MAX_ZOOM = 1024;
+
+/** A frame in normalised Web Mercator (world = 0..1). */
+type Box = { x0: number; y0: number; x1: number; y1: number };
+/** A point in normalised Web Mercator. */
+type Point = { x: number; y: number };
+
+/** What a step at home covers: a calendar month, week or day, or one activity. */
+export type HomeGrouping = 'month' | 'week' | 'day' | 'activity';
+/** The groupings home tries, the finest first. */
+const HOME_GROUPINGS: readonly HomeGrouping[] = ['activity', 'day', 'week', 'month'];
+
+/** Monday of the week `ms` falls in, at midnight, local time. */
+function mondayOf(ms: number): Date {
+  const d = new Date(ms);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/** The group a start time falls in, for a grouping; `k` tells activities apart. */
+function groupKey(startTime: number, k: number, grouping: HomeGrouping): string {
+  const d = new Date(startTime);
+  if (grouping === 'activity') return String(k);
+  if (grouping === 'day') return d.toDateString();
+  if (grouping === 'week') return mondayOf(startTime).toDateString();
+  return `${d.getFullYear()}-${d.getMonth()}`;
+}
+
+/**
+ * One step: a group of activities at home drawn together (a month, or finer when the year is
+ * short), or one activity followed (the
+ * first of `tracks`; the others are short ones drawn alongside, wherever they are).
+ */
+export type YearStep = { kind: 'home'; tracks: number[] } | { kind: 'follow'; tracks: number[] };
+
+const quantile = (sorted: Float64Array, q: number) =>
+  sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * (sorted.length - 1))))];
+
+/**
+ * The box around these tracks' points, `trim` of them left out on each side. Every point
+ * counts alike, so the box follows where most of the distance goes.
+ */
+function boxOf(tracks: Track[], trim: number): Box | null {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const track of tracks) {
+    const p = track.points;
+    for (let i = 0; i < p.length; i += STRIDE) {
+      if (!Number.isFinite(p[i]) || !Number.isFinite(p[i + 1])) continue;
+      xs.push(mercatorX(p[i]));
+      ys.push(mercatorY(p[i + 1]));
+    }
+  }
+  if (!xs.length) return null;
+  const sx = Float64Array.from(xs).sort();
+  const sy = Float64Array.from(ys).sort();
+  return {
+    x0: quantile(sx, trim),
+    x1: quantile(sx, 1 - trim),
+    y0: quantile(sy, trim),
+    y1: quantile(sy, 1 - trim),
+  };
+}
+
+const inBox = (box: Box, p: Point) =>
+  p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1;
+
+/** The first and the last point with a position. */
+function endsOf(track: Track): [Point, Point] | null {
+  const p = track.points;
+  let first = -1;
+  let last = -1;
+  for (let i = 0; i < p.length; i += STRIDE)
+    if (Number.isFinite(p[i]) && Number.isFinite(p[i + 1])) {
+      if (first < 0) first = i;
+      last = i;
+    }
+  if (first < 0) return null;
+  const at = (i: number) => ({ x: mercatorX(p[i]), y: mercatorY(p[i + 1]) });
+  return [at(first), at(last)];
+}
+
+/** The share of a track's points outside a box. */
+function outsideShare(track: Track, box: Box): number {
+  let outside = 0;
+  let all = 0;
+  const p = track.points;
+  for (let i = 0; i < p.length; i += STRIDE) {
+    if (!Number.isFinite(p[i]) || !Number.isFinite(p[i + 1])) continue;
+    all++;
+    if (!inBox(box, { x: mercatorX(p[i]), y: mercatorY(p[i + 1]) })) outside++;
+  }
+  return all ? outside / all : 0;
+}
+
+/** Whether an activity is virtual: its positions lie in a game's world, not where it was done. */
+export const isVirtual = (track: Track) => track.sport.startsWith('virtual-');
+
+/**
+ * Home's frame: where the activities starting near home go, their farthest points left out.
+ * Home is the start with the most distance starting within `HOME_RADIUS_M` of it. Virtual
+ * activities play no part.
+ */
+function homeBoxOf(tracks: Track[]): Box | null {
+  const real = tracks.filter((track) => !isVirtual(track) && endsOf(track));
+  if (!real.length) return null;
+  const starts = real.map((track) => {
+    const p = track.points;
+    let i = 0;
+    while (!Number.isFinite(p[i]) || !Number.isFinite(p[i + 1])) i += STRIDE;
+    return [p[i + 1], p[i]] as const;
+  });
+  const lengths = real.map(trackLengthM);
+  const near = (a: number, b: number) =>
+    distanceM(starts[a][0], starts[a][1], starts[b][0], starts[b][1]) <= HOME_RADIUS_M;
+  let home = 0;
+  let homeM = -1;
+  for (let a = 0; a < real.length; a++) {
+    let m = 0;
+    for (let b = 0; b < real.length; b++) if (near(a, b)) m += lengths[b];
+    if (m > homeM) [home, homeM] = [a, m];
+  }
+  return boxOf(
+    real.filter((_, k) => near(home, k)),
+    HOME_TRIM,
+  );
+}
+
+/**
+ * The width home's frame shows, in Mercator units, for a frame of this shape: the box with a
+ * margin, `closer` times closer (the camera zoom setting: 2 is twice as close).
+ */
+function frameWidth(box: Box, width: number, height: number, closer: number): number {
+  const area = trackArea(width, height);
+  const fit = Math.max(box.x1 - box.x0, ((box.y1 - box.y0) * area.w) / area.h);
+  return (fit * HOME_MARGIN) / closer;
+}
+
+/** Home's frame as the camera shows it: its middle, the width it shows, the frame's shape. */
+function shownBox(box: Box, width: number, height: number, closer: number): Box {
+  const area = trackArea(width, height);
+  const w = frameWidth(box, width, height, closer);
+  const h = (w * area.h) / area.w;
+  const x = (box.x0 + box.x1) / 2;
+  const y = (box.y0 + box.y1) / 2;
+  return { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
+}
+
+/**
+ * The steps the year plays, in date order: `home` is home's frame as shown, and activities
+ * away shorter than `followMinM` metres do not move the camera. The tracks must be in date
+ * order.
+ */
+export function yearSteps(
+  tracks: Track[],
+  home: Box | null,
+  followMinM: number,
+  grouping: HomeGrouping = 'month',
+): YearStep[] {
+  const steps: YearStep[] = [];
+  let lastKey = '';
+  tracks.forEach((track, k) => {
+    const ends = endsOf(track);
+    const stays =
+      !!home && !!ends && inBox(home, ends[0]) && outsideShare(track, home) < LEAVES_SHARE;
+    // A short or virtual one away is not worth a move: drawn with the step before (or, first
+    // of all, with home), wherever it is.
+    if (!stays && (isVirtual(track) || trackLengthM(track) < followMinM)) {
+      if (steps.length) steps[steps.length - 1].tracks.push(k);
+      else steps.push({ kind: 'home', tracks: [k] });
+      return;
+    }
+    if (!stays) {
+      steps.push({ kind: 'follow', tracks: [k] });
+      lastKey = '';
+      return;
+    }
+    const key = groupKey(track.startTime, k, grouping);
+    if (key !== lastKey) steps.push({ kind: 'home', tracks: [] });
+    steps[steps.length - 1].tracks.push(k);
+    lastKey = key;
+  });
+  return steps;
+}
+
+/** Where the camera looks when a step starts and when it ends. */
+function stepEnds(step: YearStep, tracks: Track[], home: Box): [Point, Point] {
+  const middle = { x: (home.x0 + home.x1) / 2, y: (home.y0 + home.y1) / 2 };
+  if (step.kind === 'home') return [middle, middle];
+  return endsOf(tracks[step.tracks[0]]) ?? [middle, middle];
+}
+
+/** How long the camera takes to move between two points, in seconds; 0: no move. */
+function moveSeconds(a: Point, b: Point, width: number): number {
+  const widths = Math.hypot(a.x - b.x, a.y - b.y) / width;
+  if (widths < NO_MOVE_WIDTHS) return 0;
+  // A short hop quickly; a far jump longer the farther, but less than in proportion, so it
+  // stays easy to follow.
+  if (widths <= 1) return MOVE_MIN_S + MOVE_PER_WIDTH_S * widths;
+  return Math.min(
+    MOVE_MAX_S,
+    MOVE_MIN_S + MOVE_PER_WIDTH_S + MOVE_PER_DOUBLING_S * Math.log2(widths),
+  );
+}
+
+export type YearPlan = {
+  timeline: Timeline;
+  steps: YearStep[];
+  /** Home's frame, which sets the zoom; null when no activity has a position. */
+  home: Box | null;
+  /** How much closer than home's frame the camera is (the camera zoom setting). */
+  closer: number;
+  /** How much wider than home the camera follows: 1, unless the pace would race. */
+  followWider: number;
+  /** What a step at home covers. */
+  grouping: HomeGrouping;
+  note: string;
+};
+
+/** The year, step by step, in `duration` seconds, for a frame of this size. */
+export function yearReviewPlan(
+  tracks: Track[],
+  duration: number,
+  width: number,
+  height: number,
+  closer = 1,
+): YearPlan {
+  const home = homeBoxOf(tracks);
+  const frameW = home ? frameWidth(home, width, height, closer) : 1;
+  // Metres per Mercator unit at home's latitude, for the scrolling pace.
+  const homeLat = home ? Math.atan(Math.sinh(Math.PI * (1 - (home.y0 + home.y1)))) : 0;
+  const metresPerUnit = 40075016.686 * Math.cos(homeLat);
+  const frameM = frameW * metresPerUnit;
+  // Whether an activity stays at home is judged on the frame as shown (margin, shape, zoom).
+  const shown = home ? shownBox(home, width, height, closer) : null;
+  const lengths = tracks.map(trackLengthM);
+  const build = Math.max(1, duration - LEAD_S - HOLD_S);
+  // Home a month at a time, or finer when that leaves each group long enough: the time home
+  // gets is what following and moving leave (estimated at the slowest pace).
+  const byMonth = yearSteps(tracks, shown, FOLLOW_MIN_WIDTHS * frameM);
+  const followEstimate = byMonth.reduce(
+    (sum, s) =>
+      s.kind === 'follow'
+        ? sum + Math.max(FOLLOW_MIN_S, lengths[s.tracks[0]] / (FOLLOW_WIDTHS_PER_S * frameM))
+        : sum,
+    0,
+  );
+  const movesEstimate = home
+    ? Math.min(
+        build * MOVES_MAX_SHARE,
+        byMonth.reduce(
+          (sum, step, i) =>
+            i === 0
+              ? sum
+              : sum +
+                moveSeconds(
+                  stepEnds(byMonth[i - 1], tracks, home)[1],
+                  stepEnds(step, tracks, home)[0],
+                  frameW,
+                ),
+          0,
+        ),
+      )
+    : 0;
+  const homeTime = Math.max(build * 0.2, build - movesEstimate - followEstimate);
+  const homeTracks = byMonth.flatMap((s) => (s.kind === 'home' ? s.tracks : []));
+  const grouping =
+    HOME_GROUPINGS.find((g) => {
+      const groups = new Set(homeTracks.map((k) => groupKey(tracks[k].startTime, k, g))).size;
+      return groups > 0 && homeTime / groups >= HOME_GROUP_MIN_S;
+    }) ?? 'month';
+  const steps =
+    grouping === 'month' ? byMonth : yearSteps(tracks, shown, FOLLOW_MIN_WIDTHS * frameM, grouping);
+
+  // The moves before each step (and back home at the end).
+  const moves = steps.map((step, i) => {
+    if (!home || i === 0) return 0;
+    const from = stepEnds(steps[i - 1], tracks, home)[1];
+    const to = stepEnds(step, tracks, home)[0];
+    return moveSeconds(from, to, frameW);
+  });
+  const backHome =
+    home && steps.length
+      ? moveSeconds(
+          stepEnds(steps[steps.length - 1], tracks, home)[1],
+          stepEnds({ kind: 'home', tracks: [] }, tracks, home)[0],
+          frameW,
+        )
+      : 0;
+  // Many far trips can leave little time for anything else: past a share, every move is
+  // shortened alike (never below the shortest move).
+  const allMoves = moves.reduce((a, b) => a + b, 0) + backHome;
+  const squeeze = allMoves > build * MOVES_MAX_SHARE ? (build * MOVES_MAX_SHARE) / allMoves : 1;
+  moves.forEach((m, i) => {
+    if (m > 0) moves[i] = Math.max(MOVE_MIN_S, m * squeeze);
+  });
+  const moving =
+    moves.reduce((a, b) => a + b, 0) + Math.max(backHome * squeeze, backHome && MOVE_MIN_S);
+
+  // Following at a steady pace, faster when the time would not do; the months at home share
+  // the rest by the square root of their distance.
+  const followed = steps.filter((s) => s.kind === 'follow');
+  const months = steps.filter((s) => s.kind === 'home');
+  const followM = followed.reduce((sum, s) => sum + lengths[s.tracks[0]], 0);
+  const forFollowing = Math.max(
+    followed.length * FOLLOW_MIN_S,
+    build - moving - months.length * BATCH_MIN_S * 2,
+  );
+  const pace = Math.max(FOLLOW_WIDTHS_PER_S * frameM, followM / Math.max(1e-6, forFollowing));
+  const followS = (k: number) => Math.max(FOLLOW_MIN_S, lengths[k] / pace);
+  const followWider = Math.max(1, pace / frameM / FOLLOW_MAX_WIDTHS_PER_S);
+  const followTotal = followed.reduce((sum, s) => sum + followS(s.tracks[0]), 0);
+  const forMonths = Math.max(months.length * BATCH_MIN_S, build - moving - followTotal);
+  const shares = months.map((s) =>
+    Math.sqrt(
+      Math.max(
+        1000,
+        s.tracks.reduce((a, k) => a + lengths[k], 0),
+      ),
+    ),
+  );
+  const raised = shares.map((s) =>
+    Math.max(BATCH_MIN_S, (forMonths * s) / shares.reduce((a, b) => a + b, 0)),
+  );
+  const fit =
+    forMonths /
+    Math.max(
+      1e-6,
+      raised.reduce((a, b) => a + b, 0),
+    );
+
+  // With very much to show, the shortest steps and moves can still add up to more than the
+  // time there is: then all of them shrink alike, so the video ends on time.
+  const stepLengths = steps.map((step) =>
+    step.kind === 'follow' ? followS(step.tracks[0]) : raised[months.indexOf(step)] * fit,
+  );
+  const needed = stepLengths.reduce((a, b) => a + b, 0) + moving;
+  const shrink = needed > build ? build / needed : 1;
+  moves.forEach((m, i) => (moves[i] = m * shrink));
+
+  const windows: TimelineEntry[] = tracks.map(() => ({ start: LEAD_S, duration: build }));
+  const starts: number[] = [];
+  let cursor = LEAD_S;
+  steps.forEach((step, i) => {
+    cursor += moves[i];
+    const length = stepLengths[i] * shrink;
+    for (const k of step.tracks) windows[k] = { start: cursor, duration: length };
+    starts.push(cursor);
+    cursor += length;
+  });
+
+  const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+  const timeline: Timeline = {
+    mode: 'chronological',
+    duration,
+    windows,
+    progress: (k, t) => clamp01((t - windows[k].start) / windows[k].duration),
+    label: (t, format: DateFormat) => {
+      let i = 0;
+      while (i + 1 < steps.length && starts[i + 1] - moves[i + 1] <= t) i++;
+      const step = steps[i];
+      const first = tracks[step.tracks[0]].startTime;
+      if (step.kind === 'follow' || grouping === 'day' || grouping === 'activity')
+        return dayText(first, format);
+      if (grouping === 'month') return monthText(first, format);
+      const monday = mondayOf(first);
+      const sunday = new Date(monday);
+      sunday.setDate(sunday.getDate() + 6);
+      return dateSpan(monday.getTime(), sunday.getTime(), format);
+    },
+  };
+  return {
+    timeline,
+    steps,
+    home,
+    closer,
+    followWider,
+    grouping,
+    note:
+      `${months.length} ${grouping === 'activity' ? 'activities' : `${grouping}s`} at home, ${followed.length} followed at ` +
+      `${(pace / frameM / followWider).toFixed(2)} frame widths a second` +
+      (followWider > 1 ? ` (${followWider.toFixed(2)}x wider)` : '') +
+      `, ${moving.toFixed(1)} s of moves`,
+  };
+}
+
+/**
+ * `src` smoothed with a Gaussian of standard deviation `sigma` samples, keeping its ends: past
+ * each end the path is mirrored through it, so steady motion stays exactly as it is and the
+ * smoothed path starts and ends where the raw one does.
+ */
+function smoothKeepingEnds(src: Float64Array, sigma: number): Float64Array {
+  const n = src.length;
+  const radius = Math.ceil(3 * sigma);
+  const kernel = Array.from({ length: 2 * radius + 1 }, (_, j) =>
+    Math.exp(-((j - radius) ** 2) / (2 * sigma * sigma)),
+  );
+  const sum = kernel.reduce((a, b) => a + b, 0);
+  const at = (i: number) => {
+    if (i < 0) return 2 * src[0] - src[Math.min(n - 1, -i)];
+    if (i > n - 1) return 2 * src[n - 1] - src[Math.max(0, 2 * (n - 1) - i)];
+    return src[i];
+  };
+  return src.map((_, f) => {
+    let v = 0;
+    for (let j = -radius; j <= radius; j++) v += kernel[j + radius] * at(f + j);
+    return v / sum;
+  });
+}
+
+const smoothstep = (s: number) => s * s * (3 - 2 * s);
+
+/**
+ * The camera, at home's zoom all along (followed activities a little wider if the pace would
+ * race): home's middle while a month plays there, a followed
+ * activity's head while it is drawn, and in the time before each step a move from where the
+ * last one left it to where the next one starts.
+ */
+export function yearReviewCamera(
+  tracks: Track[],
+  plan: YearPlan,
+  view: View,
+  fps: number,
+): CameraPath {
+  const { timeline, steps, home } = plan;
+  const frames = Math.round(timeline.duration * fps);
+  const area = trackArea(view.width, view.height);
+  const midX = area.x + area.w / 2;
+  const midY = area.y + area.h / 2;
+  const toView = (p: Point) => ({
+    x: p.x * view.scale + view.offX,
+    y: p.y * view.scale + view.offY,
+  });
+  const homeBox = home ?? { x0: 0, y0: 0, x1: 1, y1: 1 };
+  const homeMiddle = toView({ x: (homeBox.x0 + homeBox.x1) / 2, y: (homeBox.y0 + homeBox.y1) / 2 });
+  const zoom0 = home
+    ? Math.min(
+        MAX_ZOOM,
+        Math.max(
+          1,
+          area.w / (frameWidth(homeBox, view.width, view.height, plan.closer) * view.scale),
+        ),
+      )
+    : 1;
+  const widthPx = area.w / zoom0;
+  // Followed activities at home's zoom, or a little wider when the pace would race.
+  const homeZoom = Math.log(zoom0);
+  const followZoom = Math.log(Math.max(1, zoom0 / plan.followWider));
+
+  // Where the camera looks on each frame, in base-view pixels, its zoom (as a logarithm), and
+  // how far it zooms out on the way between two places.
+  const cx = new Float64Array(frames).fill(homeMiddle.x);
+  const cy = new Float64Array(frames).fill(homeMiddle.y);
+  const lz = new Float64Array(frames).fill(homeZoom);
+  const out = new Float64Array(frames);
+  const windows = timeline.windows!;
+  let last = homeMiddle;
+  let lastZoom = homeZoom;
+  const move = (
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    fromZoom: number,
+    toZoom: number,
+    f0: number,
+    f1: number,
+  ) => {
+    const widths =
+      Math.hypot(to.x - from.x, to.y - from.y) / (area.w / Math.exp(Math.min(fromZoom, toZoom)));
+    const depth = widths > ZOOM_OUT_WIDTHS ? Math.log(widths * 1.2) : 0;
+    for (let f = Math.max(0, f0); f < Math.min(frames, f1); f++) {
+      const s = f1 > f0 ? (f - f0) / (f1 - f0) : 1;
+      const e = smoothstep(s);
+      cx[f] = from.x + (to.x - from.x) * e;
+      cy[f] = from.y + (to.y - from.y) * e;
+      lz[f] = fromZoom + (toZoom - fromZoom) * e;
+      out[f] = depth * Math.sin(Math.PI * s);
+    }
+  };
+  let previousEnd = 0;
+  for (const step of steps) {
+    const window = windows[step.tracks[0]];
+    const f0 = Math.round(window.start * fps);
+    const f1 = Math.round((window.start + window.duration) * fps);
+    if (step.kind === 'home') {
+      move(last, homeMiddle, lastZoom, homeZoom, previousEnd, f0);
+      for (let f = f0; f < Math.min(frames, f1); f++) {
+        cx[f] = homeMiddle.x;
+        cy[f] = homeMiddle.y;
+        lz[f] = homeZoom;
+      }
+      last = homeMiddle;
+      lastZoom = homeZoom;
+    } else {
+      // The head on each frame of its window, smoothed, held at its ends.
+      const k = step.tracks[0];
+      const tr = projectTrack(tracks[k], view, 0.5);
+      const n = Math.max(1, f1 - f0);
+      const hx = new Float64Array(n);
+      const hy = new Float64Array(n);
+      let idx = 0;
+      for (let j = 0; j < n; j++) {
+        const progress = timeline.progress(k, (f0 + j) / fps);
+        while (idx + 1 < tr.count && tr.u[idx + 1] <= progress) idx++;
+        const i2 = Math.min(idx + 1, tr.count - 1);
+        const span = tr.u[i2] - tr.u[idx];
+        const a = span > 0 ? Math.min(1, Math.max(0, (progress - tr.u[idx]) / span)) : 0;
+        hx[j] = tr.xy[idx * 2] + a * (tr.xy[i2 * 2] - tr.xy[idx * 2]);
+        hy[j] = tr.xy[idx * 2 + 1] + a * (tr.xy[i2 * 2 + 1] - tr.xy[idx * 2 + 1]);
+      }
+      const sigma = Math.max(1, FOLLOW_SMOOTHING_S * fps);
+      const sx = smoothKeepingEnds(hx, sigma);
+      const sy = smoothKeepingEnds(hy, sigma);
+      const start = { x: sx[0], y: sy[0] };
+      const moved = previousEnd < f0;
+      move(last, start, lastZoom, followZoom, previousEnd, f0);
+      for (let j = 0; j < n && f0 + j < frames; j++) {
+        // Straight on from the step before (no move): the leftover gap blended, not cut.
+        const blend = moved || j >= BLEND_FRAMES ? 1 : smoothstep((j + 1) / (BLEND_FRAMES + 1));
+        cx[f0 + j] = last.x + (sx[j] - last.x) * blend;
+        cy[f0 + j] = last.y + (sy[j] - last.y) * blend;
+        lz[f0 + j] = lastZoom + (followZoom - lastZoom) * blend;
+      }
+      last = { x: sx[n - 1], y: sy[n - 1] };
+      lastZoom = followZoom;
+    }
+    previousEnd = f1;
+  }
+  // The end: back home, then hold.
+  // Home again at least half a second before the end, however short the time left.
+  const backFrames = Math.max(
+    0,
+    Math.min(
+      Math.round(
+        moveSeconds(
+          { x: last.x / widthPx, y: last.y / widthPx },
+          { x: homeMiddle.x / widthPx, y: homeMiddle.y / widthPx },
+          1,
+        ) * fps,
+      ),
+      frames - previousEnd - Math.round(0.5 * fps),
+    ),
+  );
+  move(last, homeMiddle, lastZoom, homeZoom, previousEnd, previousEnd + backFrames);
+  for (let f = previousEnd + backFrames; f < frames; f++) {
+    cx[f] = homeMiddle.x;
+    cy[f] = homeMiddle.y;
+    lz[f] = homeZoom;
+  }
+
+  const zoom = new Float32Array(frames);
+  const tx = new Float32Array(frames);
+  const ty = new Float32Array(frames);
+  let maxZoom = 1;
+  for (let f = 0; f < frames; f++) {
+    const z = Math.max(1, Math.exp(lz[f] - out[f]));
+    zoom[f] = z;
+    tx[f] = midX - cx[f] * z;
+    ty[f] = midY - cy[f] * z;
+    maxZoom = Math.max(maxZoom, z);
+  }
+  return { zoom, tx, ty, maxZoom };
+}

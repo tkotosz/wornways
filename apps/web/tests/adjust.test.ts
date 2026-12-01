@@ -128,7 +128,12 @@ describe('presets', () => {
 
   it('offers Highlight for one activity, the others for several', () => {
     expect(presetChoices('one')).toEqual(['highlight']);
-    expect(presetChoices('several')).toEqual(['all-at-once', 'recap', 'multiday-trip']);
+    expect(presetChoices('several')).toEqual([
+      'all-at-once',
+      'recap',
+      'multiday-trip',
+      'year-review',
+    ]);
     expect(presetOf({}, 'one')).toBe('highlight');
     // Each remembers its own: Recap for several does not change the one for one activity.
     const both = { preset: 'all-at-once', 'preset-one': 'custom' };
