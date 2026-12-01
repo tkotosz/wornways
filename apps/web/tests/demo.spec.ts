@@ -180,4 +180,13 @@ test('plays the demo as a year in review, home step by step', async ({ page, con
     /^This video: your year in \d+ activities at home \(25 activities\)/,
   );
   await expect(page.getByTestId('preview').getByRole('img')).toBeVisible();
+
+  // The home camera sets its own pacing: no grouping to set, a line saying so.
+  await page.getByRole('button', { name: /Fine-tune playback/ }).click();
+  const timing = page.getByTestId('group-timing');
+  await expect(timing.getByTestId('home-pacing')).toBeVisible();
+  await expect(timing.getByRole('button', { name: 'Day', exact: true })).toHaveCount(0);
+  await expect(
+    page.getByTestId('group-camera').getByRole('button', { name: 'Home, follows trips' }),
+  ).toHaveAttribute('aria-pressed', 'true');
 });

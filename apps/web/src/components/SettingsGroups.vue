@@ -75,20 +75,26 @@ const showsTotals = computed(
       startingValue(adjustments.value, props.count, 'totals-card')) === true,
 );
 
-/** Whether the camera moves: a fixed one has no zoom to set. */
-const movingCamera = computed(
+/** The camera in use: set, or started by the preset, else the default. */
+const camera = computed(
   () =>
-    (adjustments.value['camera'] ??
-      startingValue(adjustments.value, props.count, 'camera') ??
-      'zoom') !== 'fixed',
+    adjustments.value['camera'] ??
+    startingValue(adjustments.value, props.count, 'camera') ??
+    'zoom',
 );
+/** Whether the camera moves: a fixed one has no zoom to set. */
+const movingCamera = computed(() => camera.value !== 'fixed');
+/** The home camera sets its own pacing: these settings do nothing with it. */
+const HOME_PACING = ['group', 'share', 'group-pace', 'overlap'];
+const homeCamera = computed(() => camera.value === 'home');
 
 /**
- * Whether a setting's row shows: the totals card switched off shows only its switch, and a
- * fixed camera has no zoom.
+ * Whether a setting's row shows: the totals card switched off shows only its switch, a
+ * fixed camera has no zoom, and the home camera has no grouping to set.
  */
 const shown = (group: Panel, name: string) =>
   (name !== 'camera-zoom' || movingCamera.value) &&
+  !(homeCamera.value && HOME_PACING.includes(name)) &&
   (group !== 'totals' || name === 'totals-card' || showsTotals.value);
 /** A setting's value in words, for its row: "30 s", "Day", "Activities, Kilometers". */
 function valueText(setting: SettingDefinition): string {
@@ -132,6 +138,10 @@ function valueText(setting: SettingDefinition): string {
           </button>
         </template>
       </template>
+      <p v-if="g.group === 'timing' && homeCamera" class="home-note" data-testid="home-pacing">
+        The Home camera sets its own pacing: home a month at a time, and each ride that leaves it
+        followed in turn.
+      </p>
     </template>
   </div>
 
@@ -207,12 +217,27 @@ function valueText(setting: SettingDefinition): string {
             </div>
           </div>
         </template>
+        <p
+          v-if="!only && g.group === 'timing' && homeCamera"
+          class="home-note"
+          data-testid="home-pacing"
+        >
+          The Home camera sets its own pacing: home a month at a time, and each ride that leaves it
+          followed in turn.
+        </p>
       </div>
     </template>
   </div>
 </template>
 
 <style scoped>
+/* What the home camera leaves out of the timing settings, said where they would be. */
+.home-note {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .groups {
   display: flex;
   flex-direction: column;
