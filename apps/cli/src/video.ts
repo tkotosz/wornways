@@ -122,6 +122,8 @@ async function encodeVideo(replay: ReplayParts, out: string) {
     encodeMs += performance.now() - tFinish;
     return { drawMs, encodeMs };
   } catch (error) {
+    // Closing its input first: ffmpeg waiting for the next frame would not stop otherwise.
+    ffmpeg.stdin.destroy();
     ffmpeg.kill();
     await ffmpegDone.catch(() => {});
     throw error;
