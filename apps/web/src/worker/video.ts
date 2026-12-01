@@ -72,7 +72,8 @@ function watchedCanvases() {
     canvas.addEventListener('contextlost', () =>
       fail(
         new VideoProblem(
-          'The graphics of this device restarted while the video was being made. Make the video again.',
+          'The video stopped because this device paused the graphics, as phones do when you ' +
+            'switch to another app. Keep Wornways open, and make the video again.',
         ),
       ),
     );

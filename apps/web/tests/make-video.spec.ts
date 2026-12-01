@@ -488,6 +488,51 @@ test('starts over on the activities after a video is downloaded, not before', as
   await expect(page.getByRole('button', { name: 'Shape: Square 1:1' })).toBeVisible();
 });
 
+test('keeps the screen on while the video is made, and asks to keep the app open', async ({
+  page,
+  context,
+}) => {
+  await offlineMap(context);
+  // A wake lock that records what was asked of it.
+  await page.addInitScript(`{
+    window.locks = [];
+    Object.defineProperty(navigator, 'wakeLock', {
+      value: {
+        request: async (type) => {
+          const lock = new EventTarget();
+          lock.type = type;
+          lock.released = false;
+          lock.release = async () => {
+            lock.released = true;
+            lock.dispatchEvent(new Event('release'));
+          };
+          window.locks.push(lock);
+          return lock;
+        },
+      },
+    });
+  }`);
+  await page.goto('/');
+  await addFiles(page, 'morning-ride.fit', 'trail-run.tcx');
+  await toActivities(page);
+  await pickPeriod(page);
+  await useActivities(page);
+  await chooseStyle(page);
+  await render(page);
+  await expect(page.getByTestId('keep-open')).toHaveText(
+    'Keep Wornways open until your video is ready.',
+  );
+  await expect
+    .poll(() => page.evaluate('window.locks.map((lock) => [lock.type, lock.released])'))
+    .toEqual([['screen', false]]);
+  // Made, the screen may sleep again.
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByTestId('keep-open')).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate('window.locks.map((lock) => lock.released)'))
+    .toEqual([true]);
+});
+
 test('keeps the video while the choice stays the same', async ({ page, context }) => {
   await offlineMap(context);
   await page.goto('/');
