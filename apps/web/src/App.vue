@@ -740,6 +740,7 @@ onMounted(() => {
     </p>
     <p class="about-copy">Wornways is open source under the MIT License.</p>
     <nav class="about-links" aria-label="Project links">
+      <a class="link" href="/about.html" target="_blank" rel="noopener">What Wornways does</a>
       <a class="link" href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
       <a class="link" href="https://github.com/tkotosz/wornways" target="_blank" rel="noopener">
         Source on GitHub

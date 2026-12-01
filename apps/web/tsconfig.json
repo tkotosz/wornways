@@ -20,6 +20,7 @@
     "vite.config.ts",
     "service-worker-build.ts",
     "licenses-build.ts",
+    "site-build.ts",
     "version-build.ts"
   ]
 }

@@ -18,6 +18,10 @@
   same file.
 - `npm run icons`: draws the web app's PNG icons from the SVG marks in
   `apps/web/public/icons/`.
+- `npm run preview-image`: draws the picture a shared link to the site shows
+  (`apps/web/public/social/preview.jpg`) from the demo's activities, with the CLI.
+- The site's public address is `SITE_ORIGIN` in `apps/web/site-build.ts`: the link
+  preview tags, `robots.txt` and `sitemap.xml` take it from there.
 - `npm run build`: TypeScript project build.
 - `npm run cli -- <command>`: run the CLI from source (`import`, `list`, `render`,
   `delete`, `delete-all`); `npm run cli -- --help` lists them, `<command> --help` the flags.
