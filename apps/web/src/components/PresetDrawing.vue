@@ -27,6 +27,13 @@ const LINES: Record<PresetChoice, Line[]> = {
     { length: 0.45, from: 0, to: 0.3 },
     { length: 1, from: 0.3, to: 0.75 },
   ],
+  // Month after month: two at home, a trip, home again.
+  'year-review': [
+    { length: 0.7, from: 0, to: 0.2 },
+    { length: 0.5, from: 0.2, to: 0.38 },
+    { length: 1, from: 0.38, to: 0.6 },
+    { length: 0.6, from: 0.6, to: 0.75 },
+  ],
   // One activity, drawn over most of the loop.
   highlight: [{ length: 1, from: 0, to: 0.75 }],
   custom: [],

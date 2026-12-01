@@ -75,7 +75,8 @@ export const presetPopup = (page: Page) =>
   page.getByRole('dialog', { name: 'How should it play?' });
 
 /** The preset cards, named by the preset. */
-const PRESET_CARD = /^(All at once|Recap|Multiday trip|Highlight|Keep my own playback)/;
+const PRESET_CARD =
+  /^(All at once|Recap|Multiday trip|Year in review|Highlight|Keep my own playback)/;
 
 /** Picks how the video plays: the preset named, else the first one offered. */
 export async function chooseStyle(page: Page, name?: string) {
@@ -93,7 +94,9 @@ export async function pickPreset(page: Page, name: string) {
 
 /** The preset cards offered in the preset popup, by name. */
 export const presetCards = (page: Page) =>
-  presetPopup(page).getByRole('button', { name: /^(All at once|Recap|Multiday trip|Highlight)/ });
+  presetPopup(page).getByRole('button', {
+    name: /^(All at once|Recap|Multiday trip|Year in review|Highlight)/,
+  });
 
 /**
  * Opens the editor on the demo's activities of all time, playing as the preset named (else

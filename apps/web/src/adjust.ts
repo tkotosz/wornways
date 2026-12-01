@@ -89,6 +89,7 @@ export const PRESET_LABELS: Record<PresetChoice, string> = {
   recap: 'Recap',
   'all-at-once': 'All at once',
   'multiday-trip': 'Multiday trip',
+  'year-review': 'Year in review',
   highlight: 'Highlight',
   custom: 'Custom',
 };
@@ -99,6 +100,8 @@ export const PRESET_LINES: Record<PresetChoice, string> = {
   'all-at-once': 'Every activity starts together and traces its route at its real pace.',
   'multiday-trip':
     'Each day in turn, with longer days getting more screen time and the camera following the route.',
+  'year-review':
+    'Your year in date order: home a month at a time, and every ride that leaves it followed.',
   highlight: 'A 15-second clip with the camera following the route.',
   custom: 'Your own settings, set under Fine-tune playback.',
 };
@@ -265,7 +268,7 @@ const CHOICE_LABELS: Record<string, Record<string, string>> = {
   share: { even: 'Even', distance: 'By distance' },
   'group-pace': { fit: 'Fit to the group', real: 'Real pace' },
   pace: { time: 'As recorded', distance: 'Even speed' },
-  camera: { zoom: 'Zooms out', fixed: 'Fixed', follow: 'Follows' },
+  camera: { zoom: 'Zooms out', fixed: 'Fixed', follow: 'Follows', home: 'Home, follows trips' },
   units: { metric: 'Metric', imperial: 'Imperial' },
 };
 

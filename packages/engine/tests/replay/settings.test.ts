@@ -127,7 +127,7 @@ describe('parseSettings', () => {
       'group: expects auto or activity or day or week or month or all, got "year"',
     ],
     [{ 'group-pace': 'fast' }, 'group-pace: expects fit or real, got "fast"'],
-    [{ camera: 'pan' }, 'camera: expects zoom or fixed or follow, got "pan"'],
+    [{ camera: 'pan' }, 'camera: expects zoom or fixed or follow or home, got "pan"'],
     [{ from: 'October' }, 'from: expects YYYY-MM-DD, YYYY-MM or YYYY, got "October"'],
     [{ from: '2026-02-29' }, 'from: expects a valid calendar date, got "2026-02-29"'],
     [{ to: '2026-13' }, 'to: expects a valid calendar date, got "2026-13"'],
@@ -206,7 +206,7 @@ describe('parseSettings', () => {
     expect(parseSettings({ preset: 'recap', 'totals-card': false }).totalsCard).toBe(false);
     expect(parseSettings({ preset: 'all-at-once' }).totalsCard).toBe(false);
     expect(errorOf({ preset: 'race' })).toBe(
-      'preset: expects all-at-once or recap or multiday-trip or highlight, got "race"',
+      'preset: expects all-at-once or recap or multiday-trip or year-review or highlight, got "race"',
     );
   });
 

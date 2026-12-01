@@ -2,6 +2,7 @@
 
 import { trackLengthM } from '../track/clean.ts';
 import { canFollow } from './follow.ts';
+import { yearReviewPlan, type HomeGrouping } from './year-review.ts';
 import { chronologicalTimeline, groupTimeline, raceTimeline, type Timeline } from './timeline.ts';
 import type { Track } from '../track/types.ts';
 import { dateSpan, dayText, monthText, type DateFormat } from './formats.ts';
@@ -16,6 +17,8 @@ export type Plan = {
    * race of every activity at real pace. None for a single activity.
    */
   groups?: { count: number; unit: Grouping; shortest: number; longest: number; race: boolean };
+  /** For the home camera: the steps at home, what each covers, and how many are followed. */
+  year?: { homeSteps: number; unit: HomeGrouping; followed: number };
 };
 
 export const dayFormat = new Intl.DateTimeFormat('en-GB', {
@@ -243,6 +246,18 @@ export function planReplay(tracks: Track[], settings: RenderSettings): ReplayPla
   if (tracks.length === 1) {
     const hold = settings.endCard ? HOLD_BEFORE_END_CARD_S : HOLD_S;
     return { ...activityPlan(tracks[0], settings.duration, hold), camera: settings.camera };
+  }
+  if (settings.camera === 'home') {
+    const { timeline, note, steps, grouping } = yearReviewPlan(
+      tracks,
+      settings.duration,
+      settings.width,
+      settings.height,
+      settings.cameraZoom / 100,
+    );
+    const homeSteps = steps.filter((step) => step.kind === 'home').length;
+    const followed = steps.length - homeSteps;
+    return { timeline, note, camera: 'home', year: { homeSteps, unit: grouping, followed } };
   }
   const plan = groupsPlan(tracks, settings);
   if (settings.camera !== 'follow' || canFollow(plan.timeline, SHORTEST_FOLLOWED_S))

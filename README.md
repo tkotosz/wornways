@@ -25,6 +25,8 @@ Activity files you add stay there.
     with a race clock.
   - **Recap:** one after another, grouped by day, week or month when there are many.
   - **Multiday trip:** one day after another, a longer day getting more time.
+  - **Year in review:** a year in date order, framed on home a month at a time, each ride
+    that leaves home followed in turn.
   - **Highlight:** a 15-second clip with the camera following a single activity.
 
   Or fine-tune it: grouping, time share, how a group moves, overlap, drawing pace, the

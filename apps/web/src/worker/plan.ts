@@ -46,6 +46,7 @@ export function planVideo(
       caloriesOnRequest || selection.tracks.some((track) => track.calories !== undefined),
     seconds: plan.timeline.duration,
     groups: plan.groups ?? null,
+    year: plan.year ?? null,
     realPace: settings.groupPace === 'real',
     follows: plan.camera === 'follow',
     followTooShort:

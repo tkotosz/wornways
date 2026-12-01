@@ -24,11 +24,19 @@ function groupsText({
   activities,
   seconds,
   groups,
+  year,
   realPace,
   follows,
   overlap,
 }: PlanReport): string {
   const all = countText(activities, 'activity', 'activities');
+  if (year) {
+    const [one, many] = UNITS[year.unit];
+    const followed = year.followed
+      ? `, ${countText(year.followed, 'activity', 'activities')} away followed on their way`
+      : '';
+    return `This video: your year in ${countText(year.homeSteps, one, many)} at home (${all})${followed}.`;
+  }
   if (!groups)
     return `One activity plays at its own pace, in ${Number(seconds.toFixed(1))} s; grouping does not apply.`;
   if (groups.race) return `This video: a race of all ${all}, each at its real pace.`;

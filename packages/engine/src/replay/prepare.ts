@@ -13,6 +13,7 @@ import {
   type CameraPath,
 } from './camera.ts';
 import { followRouteCamera } from './follow.ts';
+import { isVirtual, yearReviewCamera, yearReviewPlan } from './year-review.ts';
 import { automaticTitle, planReplay, type ReplayPlan } from './plans.ts';
 import { createRenderer, type CanvasFactory, type Renderer, type RenderOptions } from './render.ts';
 import type { RenderSettings } from './settings.ts';
@@ -84,16 +85,34 @@ export async function prepareReplay(
 
   const plan = planReplay(tracks, settings);
   const title = settings.title ?? automaticTitle(tracks, settings);
-  const view = fitView(tracks, width, height);
-  const cameraMode = plan.camera;
+  // The year review is measured from where the activities really were: virtual ones lie in
+  // a game's world, which can be anywhere.
+  const real = tracks.filter((track) => !isVirtual(track));
+  const view = fitView(settings.camera === 'home' && real.length ? real : tracks, width, height);
+  // Home and away needs places to go between: a single activity is followed instead.
+  const cameraMode = plan.camera === 'home' && single ? 'follow' : plan.camera;
+  const yearPlan =
+    cameraMode === 'home'
+      ? yearReviewPlan(
+          tracks,
+          settings.duration,
+          settings.width,
+          settings.height,
+          settings.cameraZoom / 100,
+        )
+      : null;
   const camera =
     cameraMode === 'follow'
       ? followRouteCamera(tracks, plan.timeline, view, fps, { zoom: settings.cameraZoom / 100 })
       : cameraMode === 'zoom'
         ? followCamera(tracks, plan.timeline, view, { fps, zoom: settings.cameraZoom / 100 })
-        : undefined;
+        : yearPlan
+          ? yearReviewCamera(tracks, yearPlan, view, fps)
+          : undefined;
+  // Cameras that go close up anywhere on the map get it in windows, as they move.
   let levelWindows: RenderOptions['levelWindows'];
-  if (cameraMode === 'follow') levelWindows = { levels: mapLevelWindows(view, camera!) };
+  if (cameraMode === 'follow' || cameraMode === 'home')
+    levelWindows = { levels: mapLevelWindows(view, camera!) };
 
   // For a single frame: whether it shows a zoom level (two while the camera is between them).
   const onlyFrame = options.lastFrameOnly

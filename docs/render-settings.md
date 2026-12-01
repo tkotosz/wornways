@@ -36,6 +36,7 @@ Use **Reset playback to defaults** under Fine-tune playback for the same startin
 | `all-at-once`   | every activity starts at the same moment and moves at its real pace                            | `--group all --group-pace real --duration 30`                                 |
 | `recap`         | activities in turn, grouped as needed (a week by activity, a year by month), then their totals | `--group auto --share even --group-pace fit --duration 30 --totals-card`      |
 | `multiday-trip` | one day after another, a longer day getting more time, the camera following the route          | `--group day --share distance --group-pace fit --duration 45 --camera follow` |
+| `year-review`   | a year in date order: home a month at a time, each activity that leaves it followed in turn    | `--duration 60 --camera home --totals-card --layout hero`                     |
 | `highlight`     | for one activity: a 15-second clip with the camera following the route                         | `--duration 15 --camera follow`                                               |
 
 ## Settings
@@ -121,7 +122,7 @@ Trimmed exports default to the filename `replay.mp4`.
 
 | Setting           | CLI flag             | Values                                                                                                   | Default                    |
 | ----------------- | -------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------- |
-| Camera            | `--camera`           | `zoom`, `fixed` or `follow`                                                                              | `zoom`                     |
+| Camera            | `--camera`           | `zoom`, `fixed`, `follow` or `home`                                                                      | `zoom`                     |
 | Camera zoom       | `--camera-zoom`      | 50–200 %                                                                                                 | 100                        |
 | Street map        | `--map` / `--no-map` | on/off                                                                                                   | on                         |
 | Frame size        | `--size`             | `WxH`, presets: story 1080x1920, square 1080x1080, landscape 1920x1080                                   | story                      |
@@ -159,10 +160,26 @@ to start. Races use the zoom-out camera, and so do videos whose activities are d
 less than a second each (typically a year or more), where following would jump from one
 activity to the next every few frames.
 
+The home camera is for a year or more of activities, most of them around home. Home is the
+start with the most distance starting within 40 km of it; its frame fits where those
+activities go (the farthest 2% of their points left out), with a 15% margin, in the video's
+shape. Activities that stay in that frame are drawn together a month at a time (a week, a day
+or an activity at a time when the selection is short enough to give each at least 1.5 s).
+Every activity that starts outside it or spends at least 40% of its route outside it is
+followed on its own, at home's zoom, the map scrolling at a steady pace chosen so everything
+fits (at least 0.6 frame widths a second; past 1.5 the camera follows wider instead of
+faster). Before each step the camera moves to where it starts, and the drawing waits for it:
+a short hop quickly, a far jump up to 2.5 s with a zoom out on the way (moves take at most
+35% of the video). Activities shorter than 15% of home's frame width, and virtual ones (their
+positions lie in a game's world), never move the camera: they are drawn with the step before,
+wherever they are. The headline is the month (or the week or day, for a short selection)
+throughout, followed activities too. The video ends on home. The grouping, time share, group pace and overlap settings do not apply with it; the web app hides them while it is on and says so in their place.
+
 Camera zoom scales how close a moving camera gets: at 200% the follow camera is twice as
 close to each route as it would choose, at 50% it shows twice as much; the zoom camera's
-first close-up is scaled the same way (never closer than 64 times the whole view). Both
-still pull back to the whole replay at the end. The fixed camera ignores it. In the web app
+first close-up is scaled the same way (never closer than 64 times the whole view), and the
+home camera's frame too (home and what it follows). Zoom and follow still pull back to the
+whole replay at the end. The fixed camera ignores it. In the web app
 it sits under the camera in Fine-tune playback, is hidden while the camera is fixed, and
 changing it keeps the preset.
 

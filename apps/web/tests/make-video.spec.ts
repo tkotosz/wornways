@@ -957,7 +957,7 @@ test('offers Highlight for a single activity, and the other presets for several'
   await useActivities(page);
   await chooseStyle(page);
   await openSection(page, 'Playback');
-  expect(await offered()).toEqual(['All at once', 'Recap', 'Multiday trip']);
+  expect(await offered()).toEqual(['All at once', 'Recap', 'Multiday trip', 'Year in review']);
   await expect(preset('All at once')).toBeVisible();
   await page.getByRole('button', { name: /Fine-tune playback/ }).click();
   await expect(camera.getByRole('button', { name: 'Zooms out' })).toHaveAttribute(

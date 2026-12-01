@@ -206,6 +206,8 @@ export type PlanReport = {
     longest: number;
     race: boolean;
   } | null;
+  /** For Year in review: the steps at home, what each covers, and how many are followed. */
+  year: { homeSteps: number; unit: 'month' | 'week' | 'day' | 'activity'; followed: number } | null;
   /** Whether a group's activities move at their real pace rather than finishing together. */
   realPace: boolean;
   /** Whether the camera follows the activities in each group in turn. */

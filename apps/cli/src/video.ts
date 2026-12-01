@@ -12,6 +12,8 @@ export function describeReplay(replay: ReplayParts): void {
   const { camera, cameraMode, map, renderer } = replay;
   if (cameraMode === 'follow')
     console.log('Camera     follows the routes, then pulls back to show the whole area');
+  else if (cameraMode === 'home')
+    console.log('Camera     framed on home, following each activity that leaves it');
   else if (camera && camera.maxZoom > 1.001)
     console.log(
       `Camera     starts ${camera.maxZoom.toFixed(1)}x closer than the final view and pulls back`,
@@ -20,7 +22,7 @@ export function describeReplay(replay: ReplayParts): void {
     console.log(
       'Camera     shows the whole area from the start (the activities start too far apart to zoom in)',
     );
-  if (map) console.log(mapLine(map, cameraMode === 'follow'));
+  if (map) console.log(mapLine(map, cameraMode === 'follow' || cameraMode === 'home'));
   console.log(
     `Heat       white at ${renderer.heatSaturation.toFixed(1)} passes (the busiest roads)`,
   );
