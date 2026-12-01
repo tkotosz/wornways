@@ -190,3 +190,23 @@ test('plays the demo as a year in review, home step by step', async ({ page, con
     page.getByTestId('group-camera').getByRole('button', { name: 'Home, follows trips' }),
   ).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('plays the video while the rest of it is made', async ({ page, context }) => {
+  page.setDefaultTimeout(15_000);
+  await offlineMap(context);
+  await openDemo(page, 'Multiday trip');
+  await render(page);
+  // It plays before it is complete: the line under it says the rest is still being made.
+  await expect(page.getByTestId('still-making')).toBeVisible({ timeout: 150_000 });
+  await expect
+    .poll(() =>
+      page
+        .getByTestId('stream')
+        .evaluate((video) => (video as unknown as { currentTime: number }).currentTime),
+    )
+    .toBeGreaterThan(0);
+  // Once complete, it is the video, ready to download, playing on.
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByTestId('still-making')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Download', exact: true })).toBeVisible();
+});

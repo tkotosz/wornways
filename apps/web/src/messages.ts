@@ -79,6 +79,8 @@ export type Request =
       settings: SettingsInput;
       source: Source;
       draft?: { longSide: number };
+      /** Hand the video to the page as it is made: its type, then each piece (`video-piece`). */
+      stream?: boolean;
     }
   /** A still of the video: its last frame, or how it ends (the finished totals or end card). */
   | {
@@ -103,6 +105,10 @@ export type Reply =
   | { type: 'matched'; id: number; match: MatchReport }
   | { type: 'places'; id: number; places: FrequentPlace[] }
   | { type: 'progress'; id: number; progress: Progress }
+  /** A streamed video's type (with its codec's details), once known. */
+  | { type: 'video-type'; id: number; mime: string }
+  /** A piece of a streamed video, in order: its bytes and where they go in the file. */
+  | { type: 'video-piece'; id: number; data: ArrayBuffer; position: number }
   | { type: 'video-made'; id: number; video: ArrayBuffer; report: VideoReport }
   /**
    * The still; for the last frame also where each widget was drawn, the widgets drawn, and

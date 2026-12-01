@@ -21,7 +21,11 @@ import type { StravaGrant } from './strava-auth.ts';
 type Pending = {
   resolve: (reply: Reply) => void;
   onProgress?: (progress: Progress) => void;
+  onStream?: (stream: VideoStreamMessage) => void;
 };
+
+/** What a streamed video sends while it is made: its type, then its pieces in order. */
+export type VideoStreamMessage = Extract<Reply, { type: 'video-type' | 'video-piece' }>;
 
 /** The request was canceled before it finished. */
 export class Canceled extends Error {}
@@ -47,6 +51,8 @@ export class EngineClient {
       const pending = this.pending.get(message.id);
       if (!pending) return;
       if (message.type === 'progress') pending.onProgress?.(message.progress);
+      else if (message.type === 'video-type' || message.type === 'video-piece')
+        pending.onStream?.(message);
       else {
         this.pending.delete(message.id);
         pending.resolve(message);
@@ -243,12 +249,20 @@ export class EngineClient {
   makeVideo(
     settings: SettingsInput,
     onProgress: (progress: Progress) => void,
-    { draft }: { draft?: { longSide: number } } = {},
+    {
+      draft,
+      onStream,
+    }: {
+      draft?: { longSide: number };
+      /** Given, the video is streamed to it as it is made (a fragmented MP4, in order). */
+      onStream?: (stream: VideoStreamMessage) => void;
+    } = {},
   ): { result: Promise<{ video: Blob; report: VideoReport }>; cancel: () => void } {
     const id = this.nextId++;
     const result = this.send(
-      { type: 'make-video', id, settings, source: this.source, draft },
+      { type: 'make-video', id, settings, source: this.source, draft, stream: !!onStream },
       onProgress,
+      onStream,
     ).then((reply) => {
       if (reply.type === 'video-made')
         return { video: new Blob([reply.video], { type: 'video/mp4' }), report: reply.report };
@@ -293,9 +307,13 @@ export class EngineClient {
     };
   }
 
-  private send(request: Request, onProgress?: (progress: Progress) => void): Promise<Reply> {
+  private send(
+    request: Request,
+    onProgress?: (progress: Progress) => void,
+    onStream?: (stream: VideoStreamMessage) => void,
+  ): Promise<Reply> {
     const reply = new Promise<Reply>((resolve) =>
-      this.pending.set(request.id, { resolve, onProgress }),
+      this.pending.set(request.id, { resolve, onProgress, onStream }),
     );
     this.worker.postMessage(request);
     return reply;
