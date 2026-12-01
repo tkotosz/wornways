@@ -114,6 +114,21 @@ function rememberedKind(source: Source): ActivityCount | null {
   }
 }
 
+/**
+ * A video downloaded or shared: that video is done, so the next visit starts over on the
+ * activities (files on all of them, the preset asked again) instead of going straight back
+ * to editing this choice. The look of the video stays. Choosing again in this visit
+ * remembers the new choice as before.
+ */
+function videoFinished(): void {
+  try {
+    localStorage.removeItem(FILE_CHOICE);
+    localStorage.removeItem(KIND(source.value));
+  } catch {
+    // Remembering is optional when browser storage is blocked or full.
+  }
+}
+
 function rememberKind(source: Source, kind: ActivityCount): void {
   if (source === 'demo') return;
   try {
@@ -715,6 +730,7 @@ onMounted(() => {
       :plan="plan"
       :plan-error="planError"
       @close="closePopup"
+      @finished="videoFinished"
     />
   </template>
 

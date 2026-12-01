@@ -2,7 +2,8 @@
 // Making the video, from Render in the top bar: a stage in the video's shape. While the video
 // is made, its progress over the finished picture, with Cancel; then the video itself, with
 // Share (where the browser can share files, mostly on phones) and Download. Closing it goes
-// back to editing, and stops a video still being made. The finished video belongs to the
+// back to editing, and stops a video still being made. A video downloaded or shared is
+// taken away: `finished` tells the app. The finished video belongs to the
 // app frame, which keeps it while the settings stay the same, so Render shows it again
 // without making it twice.
 import { parseSettings, type SettingsInput } from '@wornways/engine';
@@ -18,7 +19,7 @@ const props = defineProps<{
   plan: PlanReport | null;
   planError: string;
 }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; finished: [] }>();
 const result = defineModel<MadeVideo | null>('video', { required: true });
 
 const parsed = computed(() => {
@@ -127,6 +128,7 @@ async function share(): Promise<void> {
   error.value = '';
   try {
     await navigator.share({ files: [result.value!.file] });
+    emit('finished');
   } catch (caught) {
     // Closing the share sheet is not a problem.
     if (caught instanceof DOMException && caught.name === 'AbortError') return;
@@ -186,6 +188,7 @@ onBeforeUnmount(() => {
           class="download"
           :href="result.url"
           :download="result.file.name"
+          @click="emit('finished')"
         >
           Download
         </a>
