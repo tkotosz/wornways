@@ -424,10 +424,10 @@ export function yearReviewPlan(
     label: (t, format: DateFormat) => {
       let i = 0;
       while (i + 1 < steps.length && starts[i + 1] - moves[i + 1] <= t) i++;
-      const step = steps[i];
-      const first = tracks[step.tracks[0]].startTime;
-      if (step.kind === 'follow' || grouping === 'day' || grouping === 'activity')
-        return dayText(first, format);
+      // The headline keeps home's unit throughout, followed activities too: the month a
+      // trip is in, not its days.
+      const first = tracks[steps[i].tracks[0]].startTime;
+      if (grouping === 'day' || grouping === 'activity') return dayText(first, format);
       if (grouping === 'month') return monthText(first, format);
       const monday = mondayOf(first);
       const sunday = new Date(monday);

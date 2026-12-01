@@ -93,6 +93,15 @@ describe('yearReviewPlan', () => {
     expect(end).toBeLessThanOrEqual(60);
   });
 
+  it('heads every step with its month, followed activities too', () => {
+    const away = loop(46.0, 14.5, 60, day(8, 15));
+    const tracks = byDate([...homeYear(), away]);
+    const plan = yearReviewPlan(tracks, 60, 1080, 1920);
+    const window = plan.timeline.windows![tracks.indexOf(away)];
+    const label = plan.timeline.label!(window.start + window.duration / 2, 'dmy');
+    expect(label).toBe('August 2026');
+  });
+
   it('never moves the camera for short or virtual activities away', () => {
     const short = loop(46.0, 14.5, 2, day(5, 2));
     const virtual = loop(-11.6, 166.9, 40, day(5, 9), 'virtual-ride');

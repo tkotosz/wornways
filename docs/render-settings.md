@@ -36,7 +36,7 @@ Use **Reset playback to defaults** under Fine-tune playback for the same startin
 | `all-at-once`   | every activity starts at the same moment and moves at its real pace                            | `--group all --group-pace real --duration 30`                                 |
 | `recap`         | activities in turn, grouped as needed (a week by activity, a year by month), then their totals | `--group auto --share even --group-pace fit --duration 30 --totals-card`      |
 | `multiday-trip` | one day after another, a longer day getting more time, the camera following the route          | `--group day --share distance --group-pace fit --duration 45 --camera follow` |
-| `year-review`   | a year in date order: home a month at a time, each activity that leaves it followed in turn    | `--duration 60 --camera home --totals-card`                                   |
+| `year-review`   | a year in date order: home a month at a time, each activity that leaves it followed in turn    | `--duration 60 --camera home --totals-card --layout hero`                     |
 | `highlight`     | for one activity: a 15-second clip with the camera following the route                         | `--duration 15 --camera follow`                                               |
 
 ## Settings
@@ -172,7 +172,8 @@ faster). Before each step the camera moves to where it starts, and the drawing w
 a short hop quickly, a far jump up to 2.5 s with a zoom out on the way (moves take at most
 35% of the video). Activities shorter than 15% of home's frame width, and virtual ones (their
 positions lie in a game's world), never move the camera: they are drawn with the step before,
-wherever they are. The video ends on home. The grouping, time share, group pace and overlap
+wherever they are. The headline is the month (or the week or day, for a short selection)
+throughout, followed activities too. The video ends on home. The grouping, time share, group pace and overlap
 settings do not apply with it.
 
 Camera zoom scales how close a moving camera gets: at 200% the follow camera is twice as

@@ -54,7 +54,7 @@ export const PRESETS: Record<Preset, PresetDefinition> = {
       duration: '60',
       camera: 'home',
       'totals-card': true,
-      layout: 'classic',
+      layout: 'hero',
     },
   },
   highlight: {
