@@ -49,6 +49,13 @@ import { useDemo } from './use-demo.ts';
 import { useMatches } from './use-matches.ts';
 import { useRideWithGps } from './use-ridewithgps.ts';
 import { useStrava } from './use-strava.ts';
+import {
+  offeredYear,
+  offersYearVideo,
+  withoutYearTitle,
+  yearAdjustments,
+  yearChoice,
+} from './year-video.ts';
 
 const props = defineProps<{ engine: EngineClient }>();
 
@@ -352,7 +359,8 @@ const planningSettings = computed(() => {
     SETTINGS.filter(
       (s) =>
         ['activities', 'timing', 'privacy'].includes(s.group) ||
-        ['camera', 'end-card'].includes(s.name),
+        // The title too: the plan reports the one the video shows.
+        ['camera', 'end-card', 'title'].includes(s.name),
     ).map(({ name }) => [name, input[name]]),
   );
 });
@@ -502,15 +510,21 @@ async function choose(id: Source): Promise<void> {
  * The activities ticked go to the editor, once their tracks are on this device. The preset
  * is asked when the editor was not set up for this kind of selection yet.
  */
-async function useActivities(): Promise<void> {
+/**
+ * Takes the activities ticked to the editor. The preset is asked for a new kind of selection,
+ * unless it is decided already (the year video). Any other choice than the year video's
+ * leaves its title, so the video is titled after what it shows.
+ */
+async function useActivities({ yearVideo = false } = {}): Promise<void> {
   if (remote.value) {
     const ids = chosenIds.value.join(',');
     const prepare = strava.value ? prepareStrava : rwgps.prepare;
     if (!(await prepare(chosenIds.value))) return;
     if (popup.value !== 'activities' || ids !== chosenIds.value.join(',')) return;
   }
+  if (!yearVideo) adjustments.value = withoutYearTitle(adjustments.value);
   const kind = countOf(chosenIds.value.length);
-  const ask = asksPreset(editedCount.value, kind);
+  const ask = !yearVideo && asksPreset(editedCount.value, kind);
   // A change of kind without asking (to one activity, which has a single preset): its preset
   // is taken as picked, and the widgets start again from the ones that suit it. The first
   // selection of a visit keeps the widgets arranged before.
@@ -521,6 +535,47 @@ async function useActivities(): Promise<void> {
   selected.value = true;
   presetForced.value = ask;
   popup.value = ask ? 'preset' : null;
+}
+
+/** The year the card at the top of the activities offers; null while the source has too few. */
+const yearOffer = computed(() => {
+  const { year } = offeredYear(new Date());
+  return offersYearVideo(sourceRows.value, year, !remote.value) ? year : null;
+});
+/** Whether the activities shown may still change: being fetched or matched again. */
+const activitiesBusy = computed(
+  () => matching.value || !!(source.value === 'rwgps' ? rwgps.busy.value : stravaBusy.value),
+);
+/**
+ * The year video, asked for and waiting for the year's activities. `listed`: the list was
+ * fetched or matched again since, so the activities shown are the year's.
+ */
+const yearPending = ref<{ listed: boolean } | null>(null);
+
+/**
+ * The year card's one tap: the year's activities, the Recap preset, the totals card and the
+ * year's title. Once the year's list is there, its activities go to the editor.
+ */
+function makeYearVideo(): void {
+  const offer = offeredYear(new Date());
+  const before = JSON.stringify(choice.value);
+  choice.value = yearChoice(offer);
+  adjustments.value = yearAdjustments(adjustments.value, offer.year);
+  yearPending.value = { listed: false };
+  // The same choice asks for nothing again: the list shown is the year's already.
+  if (JSON.stringify(choice.value) === before && !activitiesBusy.value) void finishYearVideo();
+}
+watch(activitiesBusy, (busy) => {
+  const pending = yearPending.value;
+  if (!pending) return;
+  if (busy) pending.listed = true;
+  else if (pending.listed) void finishYearVideo();
+});
+async function finishYearVideo(): Promise<void> {
+  yearPending.value = null;
+  // Gone elsewhere meanwhile, or too few activities: the list stays, and tells what there is.
+  if (popup.value !== 'activities' || chosenIds.value.length < 2) return;
+  await useActivities({ yearVideo: true });
 }
 
 function presetChosen(): void {
@@ -691,12 +746,15 @@ onMounted(() => {
       :notice="source === 'rwgps' ? rwgps.notice.value : stravaNotice"
       :can-retry="strava && (!stravaReady || sourceRows.length === 0)"
       :manage="manage"
+      :year-offer="yearOffer"
+      :year-pending="yearPending !== null"
       @close="closePopup"
       @menu="menuOpen = true"
       @switch="popup = 'source'"
       @store="openStore(true)"
-      @next="useActivities"
+      @next="useActivities()"
       @retry="retryStrava()"
+      @year="makeYearVideo"
     />
     <PresetPopup
       v-else-if="popup === 'preset' && editing"

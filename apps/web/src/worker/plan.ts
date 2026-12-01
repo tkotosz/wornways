@@ -34,7 +34,8 @@ export function planVideo(
     activities: selection.tracks.length,
     meters: selection.tracks.reduce((sum, track) => sum + trackLengthM(track), 0),
     privacyOmitted: selection.privacyOmitted,
-    title: automaticTitle(selection.tracks, settings),
+    // As the video titles itself (prepareReplay): the title set, else one made from the selection.
+    title: settings.title ?? automaticTitle(selection.tracks, settings),
     hasElevation: selection.tracks.some((track) =>
       track.points.some((value, index) => index % STRIDE === 2 && Number.isFinite(value)),
     ),

@@ -128,6 +128,17 @@ connection ended asks to connect again.
    filters change. Nothing can be deleted here. The footer's button ("Use 12 activities")
    takes them to the editor, once the tracks of a service are downloaded. Closed without
    it, the activities are as they were.
+
+   Under the source card, a card offers the year video: "Your 2026 in one video" with
+   **Make it**. It offers the current year, and in January the year just ended. Files and
+   the demo show it when the year has at least two activities; Strava and Ride with GPS,
+   which list a period at a time, always show it. One tap picks the year's activities (the
+   period, other filters cleared, all ticked), sets the Recap preset, the totals card and
+   the title "My 2026", and once the year's list is matched (for a service, fetched and its
+   tracks downloaded) goes to the editor without asking for the preset. Everything stays
+   editable. Any other choice taken to the editor drops that title again, so the video is
+   titled after what it shows.
+
 5. **Preset.** "How should it play?": the presets these activities can take as cards (the
    drawing, the name and its line), and "Keep my own playback" when the playback was set by
    hand. Asked for a new kind of selection, none is picked; opened from the top bar, the one

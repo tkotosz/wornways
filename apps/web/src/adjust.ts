@@ -397,6 +397,9 @@ export function adjustSettings(adjustments: Adjustments, count: ActivityCount): 
     if (value === undefined || setting.name === 'preset' || setting.name in fromPreset) continue;
     if (ADJUST_GROUPS.includes(setting.group)) settings[setting.name] = value;
   }
+  // The title has no control of its own (the title widget's text is edited instead); only
+  // the year video sets one (year-video.ts). A "title" kept by an earlier version is left out.
+  if (typeof adjustments['year-title'] === 'string') settings['title'] = adjustments['year-title'];
   if (preset !== 'custom') settings['preset'] = preset;
   return settings;
 }
