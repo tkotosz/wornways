@@ -13,6 +13,7 @@ looked at and left alone.
 | 4   | Leave out route points a zoom level cannot show           | Setup 40% shorter for hundreds of activities; Highlight 20% faster  | Yes: zoomed-out routes smoother and thinner | Built  |
 | 5   | Stop with a message when the GPU resets during a video    | No speed gain: before, the video then never finished                | No                                          | Built  |
 | 6   | Move the progress bar without a transition                | By itself 8–27% less time; counted in the figure of change 1        | No                                          | Built  |
+| 7   | Let the follow camera's map windows grow larger           | Phone: Multiday trip 20%, Highlight 11% faster; desktop 18% and 9%  | Slightly: some frames name other places     | Built  |
 
 After changes 1, 2 and 6 most videos are made at about 10 ms per frame on a desktop: a 30
 second video in about 10 seconds.
@@ -36,8 +37,12 @@ The two disagree in one important way: a page that shows nothing else does not s
 worker down, the app's page did (see change 6). Times of whole videos below are from the
 app itself.
 
-Not measured: phones, Safari, Firefox. A phone has a slower processor and a hardware
-encoder, so drawing weighs more there than on a desktop.
+- **A phone** (change 7): a OnePlus 7T Pro (Snapdragon 855+, Android 12) with Chrome 158,
+  which encodes H.264 in hardware, connected over USB and driven through the same steps.
+  A phone slows down as it warms up: after about an hour of videos one after another, the
+  same video took 20% longer. Times compared with each other were made close together.
+
+Not measured: Safari, Firefox.
 
 ## Where the time went
 
@@ -238,6 +243,34 @@ the transition the bar moves in steps of about 1.5% and the page draws only on a
 Anything else that animates on the page while a video is made would bring the slowdown
 back.
 
+### 7. Let the follow camera's map windows grow larger
+
+A follow-camera window now grows to 2.2 frame widths and heights before the next one opens,
+where it grew to 1.6 (`WINDOW_SIZE` in `camera.ts`). A new window starts out the size of the
+frame, overlapping the last one by a whole frame, so the more a window may grow, the less
+map is drawn in all.
+
+On the phone a frame of the Multiday trip takes about 3 ms to draw and 12 ms to encode, and
+the 30 frames that open a window take 7.8 s more: a quarter of the video. Opening a window
+draws its map (about a fifth of the time), reads it back for recoloring the routes (about
+a third), and sets up its route layer.
+
+Frame loop of the demo videos, the phone at the same temperature:
+
+| Video         | Limit 1.6 | 2.2    | 3      |
+| ------------- | --------- | ------ | ------ |
+| Multiday trip | 30.7 s    | 24.7 s | 27.4 s |
+| Highlight     | 9.8 s     | 8.7 s  | 8.0 s  |
+
+At 2.2, 12 frames wait for a window to open instead of 30. At 3 fewer still, but every
+frame scales a larger map, and the trip loses more than it saves. On the desktop the trip
+takes 18.0 s instead of 21.9 s, the Highlight 6.8 s instead of 7.5 s.
+
+Every window picks its own place names, so with larger windows some frames name other
+places than before; the routes and the map are the same. The largest window is about twice
+the size it was (up to about 4.8 frames instead of 2.6), and so is its memory. Other
+cameras have no windows and are unchanged.
+
 ## Looked at and left as it is
 
 - **The frame canvas in memory too.** In the app: All at once in 6.9 s, but the Recap in
@@ -252,9 +285,20 @@ back.
 - **Keeping decoded tiles between map windows.** Decoding is a fifth of opening a window,
   but a decoded tile takes far more memory than the tile itself, and would be kept for
   the whole video.
-- **Less map drawn for the follow camera.** Its windows draw almost five times the area
-  the camera shows. Keeping a window that is needed again right away would save a fifth
-  of that for an 8-day trip; drawing the map in fixed squares as the camera reaches them
-  could save most of it, and would spread the work over the frames, but it is a new way
-  of keeping a level. Worth its own plan: the windows are now the largest part of a
-  follow-camera video's drawing.
+- **The follow camera's map in fixed squares**, made as the camera reaches them, in place of
+  windows: on the desktop the Multiday trip took 21% longer and the Highlight 10%. Reading
+  back or drawing part of a canvas costs about as much as all of it, so many small canvases
+  cost more than a few large ones.
+- **Routes as a layer of their own over the map**, so the map is never read back: on the
+  desktop the follow-camera videos took 10–12% less time, on the phone no less, and the
+  Recap 17% longer. Every frame then draws one more full-size layer, which costs a phone
+  as much as the reading back saved.
+- **Recoloring on the GPU**, from a clean copy of the map, only where routes changed: on
+  the phone the Multiday trip took 6% longer.
+- **Opening windows ahead of time**, a small step per frame while the encoder works: every
+  window was ready in time, but on the phone the video took as long as before. Its frames
+  wait on the GPU and the encoder, and the work moved there. Reading a window back in
+  bands, to make the steps small, took five times as long on the phone as reading it at once.
+- **Drawing the map on the CPU**, where reading it back is a copy: reading still took as
+  long (converting the pixels is the cost, not the GPU), and every frame scaled the map
+  more slowly: the Recap took 29% longer on the phone.
