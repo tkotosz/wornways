@@ -546,11 +546,12 @@ export function createRenderer(
     const k = lv.scale / view.scale;
     const ox = view.offX - lv.offX / k;
     const oy = view.offY - lv.offY / k;
-    const composed = createCanvas(lv.width, lv.height);
-    // No readback hint: this canvas is read once, for the map's pixels, and only written
-    // and shown after that. With the hint a browser keeps it in memory, and uploads it
-    // whole to the GPU every time it changed and is drawn onto the frame.
-    const composedCtx = composed.getContext('2d') as Context2DLike;
+    // The map is drawn on a canvas kept in memory (the readback hint), its pixels read there,
+    // and then put once onto the canvas that is shown. Drawn straight onto a canvas on the GPU,
+    // a large map (a camera's map window, a few frames across) can come out empty in a
+    // browser, while the routes and place names drawn over it still show.
+    const drawing = createCanvas(lv.width, lv.height);
+    const composedCtx = drawing.getContext('2d', readback) as Context2DLike;
     composedCtx.fillStyle = background;
     composedCtx.fillRect(0, 0, lv.width, lv.height);
 
@@ -578,7 +579,15 @@ export function createRenderer(
         labels.push({ ...place, x: place.x / k + ox, y: place.y / k + oy });
       }
     }
-    const map = composedCtx.getImageData(0, 0, lv.width, lv.height).data;
+    const mapImage = composedCtx.getImageData(0, 0, lv.width, lv.height);
+    const map = mapImage.data;
+    drawing.width = 1;
+    drawing.height = 1;
+    // No readback hint: this canvas is only written and shown. With the hint a browser keeps
+    // it in memory, and uploads it whole to the GPU every time it changed and is drawn.
+    const composed = createCanvas(lv.width, lv.height);
+    const shownCtx = composed.getContext('2d') as Context2DLike;
+    shownCtx.putImageData(mapImage, 0, 0);
 
     const heat = createCanvas(lv.width, lv.height);
     const heatCtx = heat.getContext('2d', readback) as Context2DLike;
@@ -593,7 +602,7 @@ export function createRenderer(
       heat,
       heatCtx,
       composed,
-      composedCtx,
+      composedCtx: shownCtx,
       map,
       labels,
       dirty: [],
