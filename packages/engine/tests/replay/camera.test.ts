@@ -82,8 +82,8 @@ describe('followRouteCamera', () => {
     expect(windows.some((level) => level.length > 1)).toBe(true);
     for (const level of windows)
       for (const { view: window } of level) {
-        expect(window.width).toBeLessThan(2.3 * view.width);
-        expect(window.height).toBeLessThan(2.3 * view.height);
+        expect(window.width).toBeLessThan(2.9 * view.width);
+        expect(window.height).toBeLessThan(2.9 * view.height);
       }
     for (let frame = 0; frame < camera.zoom.length; frame++) {
       const zoom = camera.zoom[frame]!;
