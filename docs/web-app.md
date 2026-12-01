@@ -78,7 +78,10 @@ more or fewer activities of the same kind goes straight back to editing. A force
 popup closes only with a choice. The source is remembered for the next visit: files with
 the choice made last time go straight to editing it; another source that is ready (files
 on the device, a service still connected, the demo) opens on its activities; one whose
-connection ended asks to connect again.
+connection ended asks to connect again. A video downloaded or shared is done: the files'
+choice and the source's kind are forgotten, so the next visit starts over on the
+activities (all of them) and asks for the preset again, with the look of the video kept.
+Choosing again in the same visit remembers the new choice as before.
 
 1. **Sources.** Where the activities come from: files on this device, Strava, Ride with
    GPS (the last two where the site offers them) or the demo. One source is used at a

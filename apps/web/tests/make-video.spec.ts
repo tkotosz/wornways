@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { offlineMap } from './offline-map.ts';
 import {
+  activitiesPopup,
   chooseStyle,
   expectSection,
   openActivities,
@@ -444,6 +445,47 @@ test('makes a video of activities within the chosen distance range', async ({ pa
   const video = await readFile(await download.path());
   expect(video.length).toBeGreaterThan(50_000);
   expect(video.subarray(4, 8).toString('latin1')).toBe('ftyp'); // an MP4 file
+});
+
+test('starts over on the activities after a video is downloaded, not before', async ({
+  page,
+  context,
+}) => {
+  await offlineMap(context);
+  // A phone, where the frame's shape is a chip.
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto('/');
+  await addFiles(page, 'morning-ride.fit', 'trail-run.tcx');
+  await toActivities(page);
+  await pickPeriod(page);
+  await useActivities(page);
+  await chooseStyle(page, 'Recap');
+  await page.getByRole('button', { name: 'Shape: Story 9:16' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Shape' });
+  await sheet.getByRole('button', { name: 'Square 1:1' }).click();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+
+  // Made but not taken away: a reload goes straight back to editing it.
+  await render(page);
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 150_000 });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Activities: 2' })).toBeVisible();
+  await expect(activitiesPopup(page)).toBeHidden();
+
+  // Downloaded, the video is done: the next visit starts over on the activities and asks
+  // for the preset again. The look of the video stays.
+  await render(page);
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 150_000 });
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download', exact: true }).click();
+  await downloading;
+  await page.reload();
+  await expect(activitiesPopup(page)).toBeVisible();
+  await expect(page.getByTestId('chosen-count')).toContainText('2 of 2 activities');
+  await useActivities(page);
+  await expect(presetPopup(page)).toBeVisible();
+  await chooseStyle(page, 'Recap');
+  await expect(page.getByRole('button', { name: 'Shape: Square 1:1' })).toBeVisible();
 });
 
 test('keeps the video while the choice stays the same', async ({ page, context }) => {
