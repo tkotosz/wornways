@@ -32,11 +32,12 @@ const settingsKey = computed(() => JSON.stringify(props.settings));
 
 /**
  * The stage has the video's shape and is as large as fits: as wide as the page, or as wide
- * as the room under the bars allows at that shape.
+ * as the room under the bars allows at that shape. The room leaves a line under the stage
+ * for the music tip, so the stage keeps its size when the video is there.
  */
 const stageStyle = computed(() => {
   const [w, h] = parsed.value ? [parsed.value.width, parsed.value.height] : [9, 16];
-  const room = '(100dvh - 12rem)';
+  const room = '(100dvh - 14rem)';
   return { aspectRatio: `${w} / ${h}`, width: `min(100%, calc(${room} * ${w / h}))` };
 });
 
@@ -171,6 +172,10 @@ onBeforeUnmount(() => {
     </div>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <!-- The video has no sound: the apps people post to let them pick a song there. -->
+    <p v-if="result" class="music muted" data-testid="music-note">
+      Tip: add music when you post it to Instagram or TikTok.
+    </p>
     <p v-if="result?.report.mapError" class="error">
       The map could not be loaded, so the video has no map: {{ result.report.mapError }}.
       <button type="button" class="link" @click="make">Try again</button>
@@ -256,5 +261,11 @@ onBeforeUnmount(() => {
 
 .download {
   text-decoration: none;
+}
+
+.music {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+  text-align: center;
 }
 </style>

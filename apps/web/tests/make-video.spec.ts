@@ -462,8 +462,12 @@ test('keeps the video while the choice stays the same', async ({ page, context }
   await expectSection(page, 'Frame');
   await render(page);
   await expect(page.getByTestId('result')).toBeVisible();
-  // With a video made, the next thing to do is to download it.
+  // With a video made, the next thing to do is to download it. It has no sound: the tip
+  // says where to add music.
   await expect(page.getByRole('link', { name: 'Download', exact: true })).toBeVisible();
+  await expect(page.getByTestId('music-note')).toHaveText(
+    'Tip: add music when you post it to Instagram or TikTok.',
+  );
   await expect(page.getByTestId('progress')).toHaveCount(0);
   // This browser cannot share files, so there is nothing to share with.
   await expect(page.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
@@ -601,6 +605,9 @@ test('shares the video where the browser can share files', async ({ page, contex
     expect(left.width).toBeCloseTo(right.width, 0);
     expect(left.y).toBeCloseTo(right.y, 0);
     expect(left.width + right.width).toBeGreaterThan(row.width * 0.8);
+    // The video and the music tip under it fit without scrolling.
+    const tip = await box(page.getByTestId('music-note'));
+    expect(tip.y + tip.height).toBeLessThanOrEqual(row.y);
   }
   await page.screenshot({ path: 'test-results/render-footer-phone.png' });
 
