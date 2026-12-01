@@ -281,6 +281,15 @@ export function levelsFor(zoom: number, top: number): [number, number, number] {
 /** A portion of a map level, used from this frame until the next window at that level. */
 export type LevelWindow = { from: number; view: View };
 
+/**
+ * How far a map window may grow, in frame widths and heights, before the next one opens. A
+ * new window starts out overlapping the last by a whole frame, so fewer, larger windows draw
+ * less map in all: in the demo's 8-day trip 12 frames wait for a window to open instead of
+ * 30 at 1.6, and the video is made 20% faster on a phone. At 3 every frame scales a larger
+ * map, and the trip gains only 11%.
+ */
+const WINDOW_SIZE = 2.2;
+
 /** Split a long pan into bounded windows, aligned to the same pixel grid at each zoom. */
 export function mapLevelWindows(view: View, camera: CameraPath): LevelWindow[][] {
   const top = Math.max(0, Math.ceil(Math.log2(camera.maxZoom) - 1e-6));
@@ -323,8 +332,8 @@ export function mapLevelWindows(view: View, camera: CameraPath): LevelWindow[][]
         if (from >= 0) save();
         from = frame;
         [x0, y0, x1, y1] = [left, upper, right, bottom];
-        maxWidth = Math.max(1.6 * view.width, right - left + 0.2 * view.width);
-        maxHeight = Math.max(1.6 * view.height, bottom - upper + 0.2 * view.height);
+        maxWidth = Math.max(WINDOW_SIZE * view.width, right - left + 0.2 * view.width);
+        maxHeight = Math.max(WINDOW_SIZE * view.height, bottom - upper + 0.2 * view.height);
       } else {
         x0 = Math.min(x0, left);
         y0 = Math.min(y0, upper);
