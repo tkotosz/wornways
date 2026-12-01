@@ -143,7 +143,9 @@ Choosing again in the same visit remembers the new choice as before.
    (its playback, the widgets, the layout and the totals card), the frame, units, map and
    ending kept; it asks once more, with Cancel, before it does.
 6. **Render.** Render makes the video at once: a stage in the video's shape with its
-   progress, and Cancel in the footer; then the video itself, playing, with Download and,
+   progress ("Keep Wornways open until your video is ready" under the bar; the screen is
+   kept on meanwhile where the browser allows, since a phone pauses a hidden page's graphics,
+   which stops the video), and Cancel in the footer; then the video itself, playing, with Download and,
    where the browser can share files (mostly on phones), Share, which hands the video to
    another app through the system's share sheet and is then the main button. Closing it
    goes back to editing and stops a video still being made. The video is kept while the

@@ -5,7 +5,8 @@
 // back to editing, and stops a video still being made. A video downloaded or shared is
 // taken away: `finished` tells the app. The finished video belongs to the
 // app frame, which keeps it while the settings stay the same, so Render shows it again
-// without making it twice.
+// without making it twice. While the video is made the screen is kept on, and a line asks to
+// keep the app open: a phone pauses a hidden page's graphics, which stops the video.
 import { parseSettings, type SettingsInput } from '@wornways/engine';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AppPopup from '../components/AppPopup.vue';
@@ -138,10 +139,48 @@ async function share(): Promise<void> {
   }
 }
 
+/**
+ * The screen kept on while the video is made, where the browser allows it: a phone that
+ * sleeps pauses the page's graphics. The browser lets go when the page is hidden; coming back
+ * while the video is still made takes it again.
+ */
+let wakeLock: WakeLockSentinel | null = null;
+async function keepScreenOn(): Promise<void> {
+  if (wakeLock || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!progress.value) {
+      void lock.release();
+      return;
+    }
+    wakeLock = lock;
+    lock.addEventListener('release', () => {
+      if (wakeLock === lock) wakeLock = null;
+    });
+  } catch {
+    // Not allowed (power saving, or no permission): the line under the progress still asks.
+  }
+}
+function letScreenSleep(): void {
+  void wakeLock?.release();
+  wakeLock = null;
+}
+watch(
+  () => !!progress.value,
+  (making) => (making ? void keepScreenOn() : letScreenSleep()),
+  { immediate: true },
+);
+function onVisibility(): void {
+  if (document.visibilityState === 'visible' && progress.value) void keepScreenOn();
+}
+document.addEventListener('visibilitychange', onVisibility);
+
 // Closing stops a video that is still being made.
 onBeforeUnmount(() => {
   left = true;
   cancel?.();
+  document.removeEventListener('visibilitychange', onVisibility);
+  letScreenSleep();
 });
 </script>
 
@@ -167,6 +206,9 @@ onBeforeUnmount(() => {
               }}<template v-if="percent">, {{ percent }}%</template></span
             >
             <div class="bar"><div :style="{ width: `${percent}%` }" /></div>
+            <span class="keep-open" data-testid="keep-open"
+              >Keep Wornways open until your video is ready.</span
+            >
           </div>
           <button v-else-if="error" type="button" class="secondary" @click="make">Try again</button>
         </div>
@@ -220,6 +262,12 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* Under the bar: smaller, as it is advice, not progress. */
+.keep-open {
+  color: var(--muted);
+  font-size: 0.82rem;
 }
 
 /* Over the dark stage: the progress in the middle. */
