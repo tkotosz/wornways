@@ -22,6 +22,7 @@
     "test:web": "playwright test",
     "dev:phone": "npm run phone -w @wornways/web",
     "icons": "node apps/web/scripts/make-icons.ts",
+    "preview-image": "node apps/web/scripts/make-preview-image.ts",
     "demo-routes": "node --conditions=source --import tsx apps/cli/src/demo/main.ts"
   },
   "devDependencies": {

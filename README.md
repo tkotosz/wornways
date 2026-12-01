@@ -128,8 +128,15 @@ The web app is a static site on Cloudflare Pages, published by the Deploy workfl
   gh release create v0.1.0 --generate-notes
   ```
 
-  To redeploy or roll back, run the workflow by hand (Actions > Deploy > Run workflow) and
-  pick the tag.
+The production address is also written into what search engines and link previews read:
+the preview tags in `index.html`, `robots.txt` and `sitemap.xml`. All three take it from
+`SITE_ORIGIN` in `apps/web/site-build.ts`. Moving to another domain means changing it there,
+and updating `STRAVA_ORIGIN`, `RWGPS_ORIGIN` and the callback addresses registered with
+Strava and Ride with GPS (see below). `npm run preview-image` redraws the picture a shared
+link shows (`apps/web/public/social/preview.jpg`).
+
+To redeploy or roll back, run the workflow by hand (Actions > Deploy > Run workflow) and
+pick the tag.
 
 The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` (permission: Account >
 Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. `apps/web/public/_headers` sets the caching and security

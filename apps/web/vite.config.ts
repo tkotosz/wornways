@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue';
 import { defaultClientConditions, defineConfig } from 'vite';
 import { LICENSES_FILE, licenses } from './licenses-build.ts';
 import { serviceWorker } from './service-worker-build.ts';
+import { site } from './site-build.ts';
 import { appVersion } from './version-build.ts';
 
 // For trying the app on a phone on the local network (npm run dev:phone): the browser only
@@ -13,7 +14,7 @@ const phone = process.env['WORNWAYS_PHONE'] === '1';
 // The engine is read from its TypeScript source ("source" export condition), so no watch
 // build is needed while developing. The worker is an ES module like the page.
 export default defineConfig({
-  plugins: [vue(), licenses(), serviceWorker(), ...(phone ? [basicSsl()] : [])],
+  plugins: [vue(), licenses(), site(), serviceWorker(), ...(phone ? [basicSsl()] : [])],
   resolve: { conditions: ['source', ...defaultClientConditions] },
   worker: { format: 'es' },
   // The version shown in the header; the page reads it as WORNWAYS_VERSION (see env.d.ts).

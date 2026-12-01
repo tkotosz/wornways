@@ -10,8 +10,11 @@ const SOURCE = new URL('./src/service-worker.js', import.meta.url);
 
 /** Files in public/ that tell the host how to serve the others, not served themselves. */
 const HOST_FILES = new Set(['_headers', '_routes.json']);
-/** Folders in public/ fetched only when needed, such as the demo's activities. */
-const ON_DEMAND = ['demo/'];
+/**
+ * Folders in public/ fetched only when needed, such as the demo's activities, or never by the
+ * app, such as the picture a shared link shows.
+ */
+const ON_DEMAND = ['demo/', 'social/'];
 
 export function serviceWorker(): Plugin {
   let base = '/';
