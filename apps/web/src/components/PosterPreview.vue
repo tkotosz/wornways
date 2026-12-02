@@ -131,6 +131,10 @@ const drafting = ref<{ progress: Progress; cancel: () => void } | null>(null);
 const streamVideo = ref<HTMLVideoElement | null>(null);
 const early = useWatchEarly(streamVideo);
 const { stream, watching, streamable, madeShare, shownWait, caughtUp, ready } = early;
+// Play asked to watch it: it plays by itself once the rest will be made in time.
+watch(ready, (canStart) => {
+  if (canStart) early.startWatching();
+});
 /** Whether the draft being made shows: it plays, and the picture is not being edited. */
 const showsStream = computed(() => watching.value && (!props.editing || playing.value));
 const draftError = ref('');
@@ -354,12 +358,8 @@ onBeforeUnmount(() => {
               ><span :style="{ width: `${draftShare * 100}%` }"
             /></span>
             <span class="actions">
-              <button v-if="ready" type="button" class="link" @click="early.startWatching">
-                Watch now
-              </button>
               <button type="button" class="link" @click="stopDraft">Cancel</button>
             </span>
-            <span v-if="ready" data-testid="watch-note">Watch while the rest is made.</span>
           </div>
           <span v-else-if="busy" class="status">Drawing preview…</span>
           <span v-else-if="error" class="status error">{{ error }}</span>

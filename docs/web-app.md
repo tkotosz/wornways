@@ -162,9 +162,9 @@ Choosing again in the same visit remembers the new choice as before.
    picture), counts on 20% less of the pace from then on, and plays on by itself once the rest
    can play through from there. Once complete, the video is repackaged into a regular MP4 (not
    encoded again), the file Download and Share give; one already playing plays on. Anything
-   about playing it failing falls back to the progress. The editor's quick draft can be
-   watched while it is made the same way (not for the ending, which starts near the end of the
-   replay).
+   about playing it failing falls back to the progress. The editor's quick draft plays while it is made the same way, by itself once it can (Play
+   already asked to watch it), without Watch now (not for the ending, which starts near the end
+   of the replay).
 
 **The editor.** How the video plays and looks, in sections, with a section bar in the order
 things are decided; the bar shows where the person is, so the screen has no title of its

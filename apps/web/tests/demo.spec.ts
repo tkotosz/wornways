@@ -233,8 +233,9 @@ test('plays the quick draft in the editor while the rest of it is made', async (
   await openDemo(page, 'Multiday trip');
   await page.getByRole('button', { name: 'Play preview' }).click();
   const preview = page.getByTestId('preview');
-  await preview.getByRole('button', { name: 'Watch now' }).click({ timeout: 150_000 });
-  await expect(preview.getByTestId('making')).toBeVisible();
+  // Play asked to watch it: it starts by itself once the rest will be made in time.
+  await expect(preview.getByTestId('making')).toBeVisible({ timeout: 150_000 });
+  await expect(preview.getByRole('button', { name: 'Watch now' })).toHaveCount(0);
   await expect
     .poll(() =>
       preview
