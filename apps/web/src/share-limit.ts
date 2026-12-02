@@ -9,3 +9,11 @@ export const SHARE_LIMIT_BYTES = 50 * 1024 * 1024;
  * encoder's bitrate is an aim and a video can come out a little larger.
  */
 export const SHARE_TARGET_BYTES = 45_000_000;
+
+/**
+ * The bitrate for a video of these seconds: the full one, or less for a long video, so that
+ * its file stays small enough to share.
+ */
+export function shareableBitrate(fullBitrate: number, seconds: number): number {
+  return Math.min(fullBitrate, Math.floor((SHARE_TARGET_BYTES * 8) / seconds));
+}

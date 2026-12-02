@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHARE_LIMIT_BYTES, SHARE_TARGET_BYTES } from '../src/share-limit.ts';
-import { shareableBitrate } from '../src/worker/video.ts';
+import { SHARE_LIMIT_BYTES, SHARE_TARGET_BYTES, shareableBitrate } from '../src/share-limit.ts';
 
 describe('shareableBitrate', () => {
   it('keeps the full bitrate for a video that fits', () => {

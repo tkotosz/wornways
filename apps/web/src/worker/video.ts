@@ -41,7 +41,7 @@ import {
 import type { Progress, VideoReport } from '../messages.ts';
 import { loadFont } from './font.ts';
 import { previewSize } from './poster.ts';
-import { SHARE_TARGET_BYTES } from '../share-limit.ts';
+import { shareableBitrate } from '../share-limit.ts';
 import { cacheStorageTileCache } from './tile-cache.ts';
 
 /** Bits per second for a 1080x1920 video at 30 frames per second; other sizes scale with it. */
@@ -212,14 +212,6 @@ export async function makeVideo(
       mapError: replay.map?.error ?? null,
     },
   };
-}
-
-/**
- * The bitrate for a video of these seconds: the full one, or less for a long video, so that
- * its file stays small enough to share (share-limit.ts).
- */
-export function shareableBitrate(fullBitrate: number, seconds: number): number {
-  return Math.min(fullBitrate, Math.floor((SHARE_TARGET_BYTES * 8) / seconds));
 }
 
 /** A fragmented MP4, from the pieces written, repackaged as a regular one (not encoded again). */
