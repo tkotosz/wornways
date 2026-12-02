@@ -111,6 +111,16 @@ export class EngineClient {
   }
 
   /**
+   * Whether Strava's activities in this period differ from the list the worker holds: one
+   * added, removed or changed. The list and its tracks stay as they are.
+   */
+  async checkStrava(from: number, to: number): Promise<boolean> {
+    const reply = await this.send({ type: 'strava-check', id: this.nextId++, from, to });
+    if (reply.type === 'strava-checked') return reply.changed;
+    throw this.errorFor(reply);
+  }
+
+  /**
    * Fetches the chosen Strava activities' tracks not fetched yet; the result is the ids
    * without one. Canceling keeps the tracks fetched so far.
    */

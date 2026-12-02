@@ -124,26 +124,7 @@ export class StravaSession {
     if (from === null || to === null) return [];
     const previous = await this.browserCache.list();
     active.throwIfAborted();
-    const rows = new Map<string, StravaActivity>();
-    const parameters = new URLSearchParams({
-      after: String(Math.floor(from / 1000) - 1),
-      before: String(Math.ceil(to / 1000)),
-    });
-
-    for (let page = 1; ; page++) {
-      parameters.set('page', String(page));
-      const res = await this.get(parameters, active);
-      const batch = (await res.json()) as Summary[];
-      active.throwIfAborted();
-      for (const row of await Promise.all(batch.map(summary))) {
-        if (row && from <= row.summary.startTime && row.summary.startTime < to)
-          rows.set(row.summary.id, row);
-      }
-      // A page shorter than a full one is the last: no need to ask for an empty one.
-      if (batch.length < PAGE_SIZE) break;
-    }
-
-    active.throwIfAborted();
+    const rows = await this.fetchList(from, to, active);
     if (previous) {
       const invalid = previous.filter(
         ({ summary, version }) =>
@@ -157,6 +138,55 @@ export class StravaSession {
     await this.browserCache.saveList([...rows.values()]);
     active.throwIfAborted();
     return this.activities.setList([...rows.values()]);
+  }
+
+  /**
+   * Whether Strava's activities in this period differ from the list held: one added, removed,
+   * or changed in its route, name or sport. For coming back after the update connection
+   * dropped, when an update may have been missed; the list and its tracks stay as they are.
+   */
+  async changed(from: number, to: number, signal: AbortSignal): Promise<boolean> {
+    const now = await this.fetchList(from, to, AbortSignal.any([this.signal, signal]));
+    const held = this.activities.rows();
+    return (
+      held.length !== now.size ||
+      held.some(({ summary, version }) => {
+        const row = now.get(summary.id);
+        return (
+          !row ||
+          row.version !== version ||
+          row.summary.name !== summary.name ||
+          row.summary.sport !== summary.sport
+        );
+      })
+    );
+  }
+
+  /** The activities that start in this period, page by page from Strava, by id. */
+  private async fetchList(
+    from: number,
+    to: number,
+    signal: AbortSignal,
+  ): Promise<Map<string, StravaActivity>> {
+    const rows = new Map<string, StravaActivity>();
+    const parameters = new URLSearchParams({
+      after: String(Math.floor(from / 1000) - 1),
+      before: String(Math.ceil(to / 1000)),
+    });
+    for (let page = 1; ; page++) {
+      parameters.set('page', String(page));
+      const res = await this.get(parameters, signal);
+      const batch = (await res.json()) as Summary[];
+      signal.throwIfAborted();
+      for (const row of await Promise.all(batch.map(summary))) {
+        if (row && from <= row.summary.startTime && row.summary.startTime < to)
+          rows.set(row.summary.id, row);
+      }
+      // A page shorter than a full one is the last: no need to ask for an empty one.
+      if (batch.length < PAGE_SIZE) break;
+    }
+    signal.throwIfAborted();
+    return rows;
   }
 
   match(input: SettingsInput): MatchReport {

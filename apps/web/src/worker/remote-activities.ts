@@ -194,6 +194,11 @@ export class RemoteActivities {
   }
 
   /** The listed activity with this id, with its version. */
+  /** The activities of the list held. */
+  rows(): RemoteActivity[] {
+    return [...this.activities.values()];
+  }
+
   row(id: string): RemoteActivity | undefined {
     return this.activities.get(id);
   }

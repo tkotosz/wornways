@@ -44,6 +44,14 @@ export function useStrava(
   let revision = 0;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let socket: WebSocket | null = null;
+  /**
+   * Whether the update connection dropped since the list was made, as a phone does to a page
+   * in the background: an update may have been missed, which is asked of Strava once back.
+   */
+  let missed = false;
+  /** The next try at reconnecting, while one waits; and how many were made in a row. */
+  let reconnect: ReturnType<typeof setTimeout> | undefined;
+  let tries = 0;
 
   const matched = computed<MatchReport>(() => ({
     ids: ready.value ? selection.value.ids : [],
@@ -93,6 +101,7 @@ export function useStrava(
     ++revision;
     session = null;
     clearTimeout(expiry);
+    stopReconnecting();
     closeEvents();
     active.value = false;
     ready.value = false;
@@ -114,6 +123,7 @@ export function useStrava(
     session = null;
     until.value = null;
     clearTimeout(expiry);
+    stopReconnecting();
     closeEvents();
     active.value = false;
     ready.value = false;
@@ -191,12 +201,14 @@ export function useStrava(
         void list(selected(), true);
       }
     });
+    // Dropped: where the person is stays as it is. Once connected again, Strava is asked
+    // whether an activity changed meanwhile (`recheck`).
     events.addEventListener('close', () => {
       if (socket !== events || !ready.value) return;
       socket = null;
       ready.value = false;
       ++revision;
-      onRevalidate();
+      missed = true;
       void resume();
     });
     await new Promise<void>((resolve, reject) => {
@@ -220,7 +232,23 @@ export function useStrava(
       throw new Error('The Strava update connection closed right after opening. Try again.');
   }
 
+  /** Stops trying to connect again, and forgets that an update may have been missed. */
+  function stopReconnecting() {
+    clearTimeout(reconnect);
+    reconnect = undefined;
+    tries = 0;
+    missed = false;
+  }
+
+  /**
+   * How long to wait before each new try at connecting: a phone back from the background may
+   * be on screen before its network is. After the last, the error shows, with Try again.
+   */
+  const RETRY_DELAYS = [1000, 3000, 8000];
+
   async function resume() {
+    clearTimeout(reconnect);
+    reconnect = undefined;
     if (!session || document.hidden || ready.value || socket) return;
     if (session.expiresAt <= Date.now()) {
       expired();
@@ -231,7 +259,15 @@ export function useStrava(
     try {
       await openEvents(attempt.sessionId);
       if (session !== attempt) return;
+      tries = 0;
       ready.value = true;
+      if (missed && rows.value.length) {
+        missed = false;
+        busy.value = '';
+        await recheck();
+        return;
+      }
+      missed = false;
       const keep = rows.value.length ? selected() : initialSelection;
       initialSelection = [];
       await list(keep);
@@ -244,8 +280,33 @@ export function useStrava(
         failed(new StravaExpired('Your Strava session ended while reconnecting. Connect again.'));
         return;
       }
+      if (tries < RETRY_DELAYS.length) {
+        reconnect = setTimeout(() => void resume(), RETRY_DELAYS[tries++]);
+        return;
+      }
+      tries = 0;
       busy.value = '';
       failed(caught);
+    }
+  }
+
+  /**
+   * Back on the update connection after it dropped: Strava is asked whether an activity in
+   * the period changed meanwhile. Only then are the activities chosen again, as after an
+   * update; otherwise the list, the selection and the video stay as they are.
+   */
+  async function recheck() {
+    const from = range.value?.from;
+    const to = range.value?.to;
+    if (from == null || to == null) return;
+    const request = revision;
+    try {
+      const changed = await engine.checkStrava(from, to);
+      if (!changed || request !== revision) return;
+      onRevalidate();
+      await list(selected(), true);
+    } catch (caught) {
+      if (request === revision) failed(caught);
     }
   }
 
@@ -387,6 +448,7 @@ export function useStrava(
   window.addEventListener('online', foreground);
   onBeforeUnmount(() => {
     clearTimeout(expiry);
+    clearTimeout(reconnect);
     document.removeEventListener('visibilitychange', foreground);
     window.removeEventListener('pageshow', foreground);
     window.removeEventListener('pageshow', restored);
