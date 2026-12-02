@@ -190,3 +190,74 @@ test('plays the demo as a year in review, home step by step', async ({ page, con
     page.getByTestId('group-camera').getByRole('button', { name: 'Home, follows trips' }),
   ).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('plays the video while the rest of it is made', async ({ page, context }) => {
+  page.setDefaultTimeout(15_000);
+  await offlineMap(context);
+  await openDemo(page, 'Multiday trip');
+  await render(page);
+  // Once the rest will be made in time, it can be watched while it is made.
+  const watchNow = renderPopup(page).getByRole('button', { name: 'Watch now' });
+  await expect(watchNow).toBeVisible({ timeout: 150_000 });
+  await expect(renderPopup(page).getByTestId('watch-note')).toHaveText(
+    'Watch while the rest of your video is made.',
+  );
+  await watchNow.click();
+  // It plays before it is complete, with how much is made on the picture.
+  await expect(page.getByTestId('making')).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByTestId('making')).toContainText(/Making · \d+%/);
+  await expect
+    .poll(() =>
+      page
+        .getByTestId('stream')
+        .evaluate((video) => (video as unknown as { currentTime: number }).currentTime),
+    )
+    .toBeGreaterThan(0);
+  // The player's bar has the video's whole length from the start, as a streamed video's has.
+  const length = await page
+    .getByTestId('stream')
+    .evaluate((video) => (video as unknown as { duration: number }).duration);
+  expect(length).toBeGreaterThan(40);
+  // Once complete, it is the video, ready to download, playing on.
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByTestId('making')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Download', exact: true })).toBeVisible();
+});
+
+test('plays the quick draft in the editor while the rest of it is made', async ({
+  page,
+  context,
+}) => {
+  page.setDefaultTimeout(15_000);
+  await offlineMap(context);
+  await openDemo(page, 'Multiday trip');
+  await page.getByRole('button', { name: 'Play preview' }).click();
+  const preview = page.getByTestId('preview');
+  // Play asked to watch it: it starts by itself once the rest will be made in time.
+  const stream = preview.getByTestId('preview-stream');
+  await expect
+    .poll(
+      () => stream.evaluate((video) => (video as unknown as { currentTime: number }).currentTime),
+      { timeout: 150_000 },
+    )
+    .toBeGreaterThan(0);
+  await expect(preview.getByRole('button', { name: 'Watch now' })).toHaveCount(0);
+  // The player's bar shows how much is made: nothing over the picture says it.
+  await expect(preview.getByTestId('making')).toHaveCount(0);
+  await expect(preview.getByTestId('draft-note')).toContainText('Quick draft');
+  // Done, it plays on, all of it there to play.
+  await expect
+    .poll(
+      () =>
+        stream.evaluate((element) => {
+          const video = element as unknown as {
+            duration: number;
+            buffered: { length: number; end: (i: number) => number };
+          };
+          const { buffered } = video;
+          return buffered.length > 0 && buffered.end(buffered.length - 1) >= video.duration - 0.5;
+        }),
+      { timeout: 150_000 },
+    )
+    .toBe(true);
+});

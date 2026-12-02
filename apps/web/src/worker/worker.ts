@@ -237,6 +237,20 @@ async function answer(request: Exclude<Request, { type: 'cancel' }>, signal: Abo
         progress,
         remote?.loadTiles,
         request.draft,
+        request.stream
+          ? (stream) =>
+              stream.kind === 'type'
+                ? reply({
+                    type: 'video-type',
+                    id,
+                    mime: stream.mime,
+                    fps: stream.fps,
+                    seconds: stream.seconds,
+                  })
+                : reply({ type: 'video-piece', id, data: stream.data, position: stream.position }, [
+                    stream.data,
+                  ])
+          : undefined,
       );
       renderSignal.throwIfAborted();
       return reply({ type: 'video-made', id, video, report }, [video]);

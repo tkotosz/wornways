@@ -15,7 +15,14 @@ test('plays a draft of the video in the preview, and edits on a still', async ({
 }) => {
   page.setDefaultTimeout(15_000);
   await offlineMap(context);
+  // As in a browser that cannot play a video while it is made: the draft plays once whole.
+  // (The demo's tests play one while it is made.)
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(globalThis, 'MediaSource');
+    Reflect.deleteProperty(globalThis, 'ManagedMediaSource');
+  });
   await page.goto('/');
+  expect(await page.evaluate(() => 'MediaSource' in globalThis)).toBe(false);
   await pickSource(page, 'demo');
   await pickPeriod(page);
   await expect(page.getByTestId('chosen-count')).toContainText('25 of 25 activities selected');

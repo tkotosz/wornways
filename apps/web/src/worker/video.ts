@@ -3,6 +3,12 @@
 // encoder (WebCodecs), through Mediabunny. A draft is the same video smaller (as large as the
 // preview shows it, up to a limit) and at a lower frame rate, to play on the page before the
 // real one is made.
+//
+// Streamed, the video is written as a fragmented MP4 (a header, then a fragment every couple of
+// seconds, in order), each piece handed to the page as it is written, so the page can play the
+// video while the rest is made. Once complete, it is repackaged into a regular MP4, without
+// encoding it again: fragmented files are not as widely supported, and the regular one is the
+// file that is downloaded and shared.
 
 import {
   createTileLoader,
@@ -19,12 +25,18 @@ import {
   type Track,
 } from '@wornways/engine';
 import {
+  ALL_FORMATS,
+  BufferSource,
   BufferTarget,
   CanvasSource,
+  Conversion,
+  Input,
   Mp4OutputFormat,
   Output,
   Quality,
+  StreamTarget,
   canEncodeVideo,
+  type StreamTargetChunk,
 } from 'mediabunny';
 import type { Progress, VideoReport } from '../messages.ts';
 import { loadFont } from './font.ts';
@@ -55,6 +67,11 @@ export function problemText(problem: SelectionProblem, settings: RenderSettings)
 export class VideoProblem extends Error {}
 
 export class Canceled extends Error {}
+
+/** What a streamed video hands the page as it is made: its type, then each piece in order. */
+export type VideoStream =
+  | { kind: 'type'; mime: string; fps: number; seconds: number }
+  | { kind: 'piece'; data: ArrayBuffer; position: number };
 
 /**
  * Makes the canvases of a video, and tells when one of them loses its content. A browser
@@ -90,6 +107,8 @@ export async function makeVideo(
   loadTiles: TileLoader = createTileLoader({ cache: cacheStorageTileCache }),
   /** A draft: the longer side of its frame in pixels at most. */
   draft?: { longSide: number },
+  /** Streams the video to the page as it is made (see the top of this file). */
+  onStream?: (stream: VideoStream) => void,
 ): Promise<{ video: ArrayBuffer; report: VideoReport }> {
   onProgress({ stage: 'choosing' });
   const asked = parseSettings(input);
@@ -120,10 +139,26 @@ export async function makeVideo(
   if (signal.aborted) throw new Canceled();
 
   const { renderer } = replay;
-  const output = new Output({
-    format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
-    target: new BufferTarget(),
-  });
+  // Streamed: the pieces are kept, to put the whole file together at the end, and handed on.
+  const pieces: { data: Uint8Array; position: number }[] = [];
+  const output = onStream
+    ? new Output({
+        format: new Mp4OutputFormat({ fastStart: 'fragmented', minimumFragmentDuration: 1 }),
+        target: new StreamTarget(
+          new WritableStream<StreamTargetChunk>({
+            write(chunk) {
+              const data = chunk.data.slice();
+              pieces.push({ data, position: chunk.position });
+              const copy = data.slice().buffer;
+              onStream({ kind: 'piece', data: copy, position: chunk.position });
+            },
+          }),
+        ),
+      })
+    : new Output({
+        format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
+        target: new BufferTarget(),
+      });
   const source = new CanvasSource(renderer.canvas as unknown as OffscreenCanvas, {
     codec: 'avc',
     quality,
@@ -136,6 +171,14 @@ export async function makeVideo(
       if (signal.aborted) throw new Canceled();
       renderer.renderFrame(f);
       await Promise.race([source.add(f / fps, 1 / fps), canvases.lost]);
+      // Its type, with the codec's details, is known once the first frame is encoded.
+      if (f === 0 && onStream)
+        onStream({
+          kind: 'type',
+          mime: await output.getMimeType(),
+          fps,
+          seconds: renderer.frameCount / fps,
+        });
       if (f % 15 === 0) onProgress({ stage: 'drawing', done: f + 1, total: frames });
     }
     onProgress({ stage: 'finishing' });
@@ -145,8 +188,9 @@ export async function makeVideo(
     throw error;
   }
 
+  const video = onStream ? await regularMp4(pieces) : (output.target as BufferTarget).buffer!;
   return {
-    video: output.target.buffer!,
+    video,
     report: {
       fileName: videoFileName(tracks, settings),
       activities: tracks.length,
@@ -157,4 +201,22 @@ export async function makeVideo(
       mapError: replay.map?.error ?? null,
     },
   };
+}
+
+/** A fragmented MP4, from the pieces written, repackaged as a regular one (not encoded again). */
+async function regularMp4(pieces: { data: Uint8Array; position: number }[]): Promise<ArrayBuffer> {
+  const size = pieces.reduce(
+    (end, piece) => Math.max(end, piece.position + piece.data.byteLength),
+    0,
+  );
+  const file = new Uint8Array(size);
+  for (const piece of pieces) file.set(piece.data, piece.position);
+  const input = new Input({ source: new BufferSource(file), formats: ALL_FORMATS });
+  const output = new Output({
+    format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
+    target: new BufferTarget(),
+  });
+  const conversion = await Conversion.init({ input, output });
+  await conversion.execute();
+  return output.target.buffer!;
 }

@@ -445,6 +445,9 @@ test('makes a video of activities within the chosen distance range', async ({ pa
   const video = await readFile(await download.path());
   expect(video.length).toBeGreaterThan(50_000);
   expect(video.subarray(4, 8).toString('latin1')).toBe('ftyp'); // an MP4 file
+  // A regular MP4, also when it was streamed as a fragmented one while it was made.
+  expect(video.includes('moov')).toBe(true);
+  expect(video.includes('moof')).toBe(false);
 });
 
 test('starts over on the activities after a video is downloaded, not before', async ({

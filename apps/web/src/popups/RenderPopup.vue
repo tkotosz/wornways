@@ -7,12 +7,19 @@
 // app frame, which keeps it while the settings stay the same, so Render shows it again
 // without making it twice. While the video is made the screen is kept on, and a line asks to
 // keep the app open: a phone pauses a hidden page's graphics, which stops the video.
+//
+// Where the browser can, the video plays while it is made (stream-player.ts): it starts once
+// the rest will be made before playback gets there (watch-early.ts), or at once with Watch
+// now, and keeps playing when it is done. Anything about that failing falls back to the
+// progress, as without it.
 import { parseSettings, type SettingsInput } from '@wornways/engine';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AppPopup from '../components/AppPopup.vue';
 import { Canceled, type EngineClient } from '../engine-client.ts';
 import type { MadeVideo } from '../made-video.ts';
 import type { PlanReport, Progress } from '../messages.ts';
+import MakingOverlay from '../components/MakingOverlay.vue';
+import { useWatchEarly } from '../use-watch-early.ts';
 
 const props = defineProps<{
   engine: EngineClient;
@@ -49,6 +56,10 @@ const progress = ref<Progress | null>(null);
 const error = ref('');
 let cancel: (() => void) | null = null;
 
+const streamVideo = ref<HTMLVideoElement | null>(null);
+const early = useWatchEarly(streamVideo);
+const { stream, watching, streamable, madeShare, shownWait, caughtUp, ready } = early;
+
 // Settings that change while it shows (as they may from elsewhere) stop the video made.
 watch(settingsKey, () => {
   cancel?.();
@@ -56,6 +67,7 @@ watch(settingsKey, () => {
   progress.value = null;
   result.value = null;
   error.value = '';
+  early.stop();
 });
 
 const STAGES: Record<Progress['stage'], string> = {
@@ -80,16 +92,26 @@ async function make(): Promise<void> {
   result.value = null;
   error.value = '';
   progress.value = { stage: 'choosing' };
-  const task = props.engine.makeVideo(props.settings, (p) => {
-    if (cancel === task.cancel && key === settingsKey.value) progress.value = p;
-  });
+  const onStream = early.begin();
+  const task = props.engine.makeVideo(
+    props.settings,
+    (p) => {
+      if (cancel !== task.cancel || key !== settingsKey.value) return;
+      progress.value = p;
+      early.progress(p);
+    },
+    onStream ? { onStream } : {},
+  );
   cancel = task.cancel;
   try {
     const { video, report } = await task.result;
     if (left || cancel !== task.cancel || key !== settingsKey.value) return;
     const file = new File([video], report.fileName, { type: 'video/mp4' });
     result.value = { file, url: URL.createObjectURL(file), report, settingsKey: key };
+    // Played already: it plays on to its end. Otherwise the finished file shows, as always.
+    early.finish();
   } catch (caught) {
+    early.stop();
     if (
       !left &&
       cancel === task.cancel &&
@@ -179,6 +201,7 @@ document.addEventListener('visibilitychange', onVisibility);
 onBeforeUnmount(() => {
   left = true;
   cancel?.();
+  early.stop();
   document.removeEventListener('visibilitychange', onVisibility);
   letScreenSleep();
 });
@@ -189,8 +212,28 @@ onBeforeUnmount(() => {
     <p v-if="planError" class="error" role="alert">{{ planError }}</p>
 
     <div class="stage" :style="stageStyle">
+      <!-- The video as it is made: in place from the start (its stream opens once it has a
+           source), shown once it plays, and the video itself once it is complete. -->
       <video
-        v-if="result"
+        v-if="stream && streamable"
+        v-show="watching"
+        ref="streamVideo"
+        :src="stream.url"
+        controls
+        muted
+        playsinline
+        disableremoteplayback
+        :data-testid="result ? 'result' : 'stream'"
+        @error="stream.broken.value = true"
+        @waiting="early.onWaiting"
+      />
+      <MakingOverlay
+        v-if="watching && progress"
+        :share="madeShare"
+        :waiting="caughtUp !== null ? shownWait : null"
+      />
+      <video
+        v-if="result && !watching"
         :src="result.url"
         controls
         autoplay
@@ -198,21 +241,26 @@ onBeforeUnmount(() => {
         playsinline
         data-testid="result"
       />
-      <template v-else>
-        <div class="cover">
-          <div v-if="progress" class="progress" data-testid="progress">
-            <span
-              >{{ STAGES[progress.stage]
-              }}<template v-if="percent">, {{ percent }}%</template></span
+      <div v-else-if="!result && !watching" class="cover">
+        <div v-if="progress" class="progress" data-testid="progress">
+          <span
+            >{{ STAGES[progress.stage] }}<template v-if="percent">, {{ percent }}%</template></span
+          >
+          <div class="bar"><div :style="{ width: `${percent}%` }" /></div>
+          <span class="keep-open" data-testid="keep-open"
+            >Keep Wornways open until your video is ready.</span
+          >
+          <template v-if="ready && !watching">
+            <button type="button" class="primary watch" @click="early.startWatching">
+              Watch now
+            </button>
+            <span class="starts" data-testid="watch-note"
+              >Watch while the rest of your video is made.</span
             >
-            <div class="bar"><div :style="{ width: `${percent}%` }" /></div>
-            <span class="keep-open" data-testid="keep-open"
-              >Keep Wornways open until your video is ready.</span
-            >
-          </div>
-          <button v-else-if="error" type="button" class="secondary" @click="make">Try again</button>
+          </template>
         </div>
-      </template>
+        <button v-else-if="error" type="button" class="secondary" @click="make">Try again</button>
+      </div>
     </div>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -312,6 +360,15 @@ onBeforeUnmount(() => {
 
 .download {
   text-decoration: none;
+}
+
+.starts {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.watch {
+  padding: 0.45rem 1rem;
 }
 
 .music {

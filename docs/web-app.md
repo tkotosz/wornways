@@ -149,7 +149,22 @@ Choosing again in the same visit remembers the new choice as before.
    where the browser can share files (mostly on phones), Share, which hands the video to
    another app through the system's share sheet and is then the main button. Closing it
    goes back to editing and stops a video still being made. The video is kept while the
-   settings stay the same, so Render shows it again without making it twice.
+   settings stay the same, so Render shows it again without making it twice. Where the browser can play a video as it arrives (MediaSource, or ManagedMediaSource on an
+   iPhone), the video can be watched while it is made: the worker writes it as a fragmented
+   MP4 and hands each piece to the page, which plays them in order. Once the rest will be made
+   before playback gets there, counting on 70% of the pace the video is made (the slower of
+   the pace so far and over the last 10 s), Watch now shows under the progress, with "Watch
+   while the rest of your video is made." under it, and stays. The stream has the video's
+   whole length from the start, so the player's bar has its final length and shows the part
+   not made yet as still loading, as a streamed video's does. While it plays, a bar along the
+   top of the picture shows how much is made, and a badge "Making · 63%" its corner. If it
+   catches up anyway, it pauses ("Waiting for the rest · about 25 s" in the middle of the
+   picture), counts on 20% less of the pace from then on, and plays on by itself once the rest
+   can play through from there. Once complete, the video is repackaged into a regular MP4 (not
+   encoded again), the file Download and Share give; one already playing plays on. Anything
+   about playing it failing falls back to the progress. The editor's quick draft plays while it is made the same way, by itself once it can (Play
+   already asked to watch it), without Watch now, and with no bar or badge over it: the player's bar shows what is made (not for the ending, which starts near the end
+   of the replay).
 
 **The editor.** How the video plays and looks, in sections, with a section bar in the order
 things are decided; the bar shows where the person is, so the screen has no title of its
