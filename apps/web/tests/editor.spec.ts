@@ -343,4 +343,35 @@ test.describe('the editor on a phone', () => {
     // The chips stay one line of name over value, not stretched by a paragraph beside them.
     expect((await camera.boundingBox())!.height).toBeLessThan(80);
   });
+
+  test("draws the totals card's values as the card does: none wider than its column", async ({
+    page,
+    context,
+  }) => {
+    page.setDefaultTimeout(15_000);
+    await offlineMap(context);
+    await openDemo(page, 'Year in review');
+    await openSection(page, 'Ending');
+    // In feet the climb is wide: "50,601 ft", wider than its column at its size.
+    await page.getByRole('button', { name: 'Units: Metric' }).click();
+    const units = page.getByRole('dialog', { name: 'Units' });
+    await units.getByRole('button', { name: 'Imperial' }).click();
+    await units.getByRole('button', { name: 'Done' }).click();
+    const picture = (await page.getByTestId('preview').getByRole('img').boundingBox())!;
+    const values = page.locator('[data-widget]');
+    await expect(values.filter({ hasText: ' ft' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/totals-card-phone.png' });
+    // Four values on a story frame: two columns, each 0.92 of 43% of the frame's width. Each
+    // number as wide as its letters and icon are drawn.
+    const column = picture.width * 0.43 * 0.92;
+    const widths = await values.locator('.value').evaluateAll((numbers) =>
+      numbers.map((number) => {
+        const range = document.createRange();
+        range.selectNodeContents(number);
+        return range.getBoundingClientRect().width;
+      }),
+    );
+    expect(widths).toHaveLength(4);
+    for (const width of widths) expect(width).toBeLessThanOrEqual(column + 1);
+  });
 });
