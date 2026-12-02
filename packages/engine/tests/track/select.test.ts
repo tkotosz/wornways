@@ -78,6 +78,16 @@ describe('selectTracks', () => {
     expect(selection.keptPoints).toBeGreaterThan(100);
   });
 
+  it('cleans an activity once, and reads the rest of it afresh each time', () => {
+    const ride = activity({ id: 'ride', day: 4 });
+    const first = selectTracks([ride], parseSettings({})).tracks[0]!;
+    ride.name = 'Renamed';
+    const again = selectTracks([ride], parseSettings({})).tracks[0]!;
+
+    expect(again.points).toBe(first.points);
+    expect(again.name).toBe('Renamed');
+  });
+
   it('combines inclusive distance bounds with the other filters before trimming', () => {
     const run = library.find((track) => track.id === 'run')!;
     const exactKm = String(trackLengthM(run) / 1000);
