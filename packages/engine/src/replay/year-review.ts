@@ -103,21 +103,79 @@ const quantile = (sorted: Float64Array, q: number) =>
   sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * (sorted.length - 1))))];
 
 /**
+ * What the plan needs of an activity, worked out once (see `shapeOf`): its points with a
+ * position in normalized Web Mercator, its ends there, its first point's latitude and
+ * longitude, and its length.
+ */
+type Shape = {
+  xs: Float64Array;
+  ys: Float64Array;
+  ends: [Point, Point] | null;
+  start: [lat: number, lon: number] | null;
+  metres: number;
+};
+
+/**
+ * Shapes by an activity's points. The same activities are planned again and again (the pacing
+ * line, the preview, the video), so each is worked out once; it goes with its points, which a
+ * selection keeps from one time to the next (see `selectTracks`).
+ */
+const shapes = new WeakMap<Float64Array, Shape>();
+
+function shapeOf(track: Track): Shape {
+  const known = shapes.get(track.points);
+  if (known) return known;
+  const p = track.points;
+  let count = 0;
+  for (let i = 0; i < p.length; i += STRIDE)
+    if (Number.isFinite(p[i]) && Number.isFinite(p[i + 1])) count++;
+  const xs = new Float64Array(count);
+  const ys = new Float64Array(count);
+  let start: [number, number] | null = null;
+  let n = 0;
+  for (let i = 0; i < p.length; i += STRIDE) {
+    if (!Number.isFinite(p[i]) || !Number.isFinite(p[i + 1])) continue;
+    start ??= [p[i + 1], p[i]];
+    xs[n] = mercatorX(p[i]);
+    ys[n] = mercatorY(p[i + 1]);
+    n++;
+  }
+  const ends: Shape['ends'] =
+    count > 0
+      ? [
+          { x: xs[0], y: ys[0] },
+          { x: xs[count - 1], y: ys[count - 1] },
+        ]
+      : null;
+  const shape = { xs, ys, ends, start, metres: trackLengthM(track) };
+  shapes.set(track.points, shape);
+  return shape;
+}
+
+/** Points home's frame is worked out from at most: an even sample of them, which is enough. */
+const BOX_SAMPLE = 100_000;
+
+/**
  * The box around these tracks' points, `trim` of them left out on each side. Every point
- * counts alike, so the box follows where most of the distance goes.
+ * counts alike, so the box follows where most of the distance goes; an even sample of them is
+ * sorted, not all.
  */
 function boxOf(tracks: Track[], trim: number): Box | null {
+  const all = tracks.map(shapeOf);
+  const total = all.reduce((sum, shape) => sum + shape.xs.length, 0);
+  if (!total) return null;
+  const step = Math.max(1, total / BOX_SAMPLE);
   const xs: number[] = [];
   const ys: number[] = [];
-  for (const track of tracks) {
-    const p = track.points;
-    for (let i = 0; i < p.length; i += STRIDE) {
-      if (!Number.isFinite(p[i]) || !Number.isFinite(p[i + 1])) continue;
-      xs.push(mercatorX(p[i]));
-      ys.push(mercatorY(p[i + 1]));
+  let next = 0;
+  let index = 0;
+  for (const shape of all)
+    for (let i = 0; i < shape.xs.length; i++, index++) {
+      if (index < next) continue;
+      xs.push(shape.xs[i]);
+      ys.push(shape.ys[i]);
+      next += step;
     }
-  }
-  if (!xs.length) return null;
   const sx = Float64Array.from(xs).sort();
   const sy = Float64Array.from(ys).sort();
   return {
@@ -131,32 +189,13 @@ function boxOf(tracks: Track[], trim: number): Box | null {
 const inBox = (box: Box, p: Point) =>
   p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1;
 
-/** The first and the last point with a position. */
-function endsOf(track: Track): [Point, Point] | null {
-  const p = track.points;
-  let first = -1;
-  let last = -1;
-  for (let i = 0; i < p.length; i += STRIDE)
-    if (Number.isFinite(p[i]) && Number.isFinite(p[i + 1])) {
-      if (first < 0) first = i;
-      last = i;
-    }
-  if (first < 0) return null;
-  const at = (i: number) => ({ x: mercatorX(p[i]), y: mercatorY(p[i + 1]) });
-  return [at(first), at(last)];
-}
-
 /** The share of a track's points outside a box. */
 function outsideShare(track: Track, box: Box): number {
+  const { xs, ys } = shapeOf(track);
   let outside = 0;
-  let all = 0;
-  const p = track.points;
-  for (let i = 0; i < p.length; i += STRIDE) {
-    if (!Number.isFinite(p[i]) || !Number.isFinite(p[i + 1])) continue;
-    all++;
-    if (!inBox(box, { x: mercatorX(p[i]), y: mercatorY(p[i + 1]) })) outside++;
-  }
-  return all ? outside / all : 0;
+  for (let i = 0; i < xs.length; i++)
+    if (xs[i] < box.x0 || xs[i] > box.x1 || ys[i] < box.y0 || ys[i] > box.y1) outside++;
+  return xs.length ? outside / xs.length : 0;
 }
 
 /** Whether an activity is virtual: its positions lie in a game's world, not where it was done. */
@@ -168,15 +207,10 @@ export const isVirtual = (track: Track) => track.sport.startsWith('virtual-');
  * activities play no part.
  */
 function homeBoxOf(tracks: Track[]): Box | null {
-  const real = tracks.filter((track) => !isVirtual(track) && endsOf(track));
+  const real = tracks.filter((track) => !isVirtual(track) && shapeOf(track).start);
   if (!real.length) return null;
-  const starts = real.map((track) => {
-    const p = track.points;
-    let i = 0;
-    while (!Number.isFinite(p[i]) || !Number.isFinite(p[i + 1])) i += STRIDE;
-    return [p[i + 1], p[i]] as const;
-  });
-  const lengths = real.map(trackLengthM);
+  const starts = real.map((track) => shapeOf(track).start!);
+  const lengths = real.map((track) => shapeOf(track).metres);
   const near = (a: number, b: number) =>
     distanceM(starts[a][0], starts[a][1], starts[b][0], starts[b][1]) <= HOME_RADIUS_M;
   let home = 0;
@@ -226,12 +260,12 @@ export function yearSteps(
   const steps: YearStep[] = [];
   let lastKey = '';
   tracks.forEach((track, k) => {
-    const ends = endsOf(track);
+    const { ends, metres } = shapeOf(track);
     const stays =
       !!home && !!ends && inBox(home, ends[0]) && outsideShare(track, home) < LEAVES_SHARE;
     // A short or virtual one away is not worth a move: drawn with the step before (or, first
     // of all, with home), wherever it is.
-    if (!stays && (isVirtual(track) || trackLengthM(track) < followMinM)) {
+    if (!stays && (isVirtual(track) || metres < followMinM)) {
       if (steps.length) steps[steps.length - 1].tracks.push(k);
       else steps.push({ kind: 'home', tracks: [k] });
       return;
@@ -253,7 +287,7 @@ export function yearSteps(
 function stepEnds(step: YearStep, tracks: Track[], home: Box): [Point, Point] {
   const middle = { x: (home.x0 + home.x1) / 2, y: (home.y0 + home.y1) / 2 };
   if (step.kind === 'home') return [middle, middle];
-  return endsOf(tracks[step.tracks[0]]) ?? [middle, middle];
+  return shapeOf(tracks[step.tracks[0]]).ends ?? [middle, middle];
 }
 
 /** How long the camera takes to move between two points, in seconds; 0: no move. */
@@ -299,7 +333,7 @@ export function yearReviewPlan(
   const frameM = frameW * metresPerUnit;
   // Whether an activity stays at home is judged on the frame as shown (margin, shape, zoom).
   const shown = home ? shownBox(home, width, height, closer) : null;
-  const lengths = tracks.map(trackLengthM);
+  const lengths = tracks.map((track) => shapeOf(track).metres);
   const build = Math.max(1, duration - LEAD_S - HOLD_S);
   // Home a month at a time, or finer when that leaves each group long enough: the time home
   // gets is what following and moving leave (estimated at the slowest pace).
