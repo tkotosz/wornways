@@ -205,6 +205,12 @@ export type RenderOptions = {
   totalsLayout?: LayoutName;
 };
 
+/** What is drawn over the replay and on the totals card (see `RenderOptions`). */
+export type WidgetOptions = Pick<
+  RenderOptions,
+  'widgets' | 'hideWidgets' | 'totalsWidgets' | 'hideTotalsWidgets'
+>;
+
 export type Renderer = {
   /** Holds the most recently rendered frame. */
   readonly canvas: CanvasLike;
@@ -228,6 +234,14 @@ export type Renderer = {
    * or the end card with its mark and name.
    */
   drawFinishedCard(card: 'totals' | 'end'): void;
+  /**
+   * Draws the replay's frame drawn last again, with these widgets instead (all four as if the
+   * renderer had been made with them), for a still whose widgets changed: the routes and the
+   * map are in already, so only the picture is drawn again.
+   */
+  redrawLastFrame(widgetOptions: WidgetOptions): void;
+  /** Gives its canvases back at once, which matters on phones; it draws nothing after. */
+  release(): void;
   /** Where the replay frame drawn last put each widget and the watermark. */
   overlayBoxes(): OverlayBoxes;
   /** The widgets drawn: the ones given, or the ones the other options describe. */
@@ -701,8 +715,7 @@ export function createRenderer(
    * values that suit it (each with its icon), and for one activity with heights the elevation
    * chart.
    */
-  const widgets: Widget[] =
-    options.widgets ??
+  const startingWidgets = (): Widget[] =>
     arrangeInLayout(
       [
         ...(options.title ? [{ kind: 'text', text: null, x: 50, y: 50, size: 100 } as Widget] : []),
@@ -736,13 +749,20 @@ export function createRenderer(
         ? { height: clamp(Math.round(widget.height), WIDGET_SIZE.min, WIDGET_SIZE.max) }
         : {}),
     }));
+  let widgets: Widget[] = options.widgets ?? startingWidgets();
+  /** Whether the widgets are laid out but left off the picture (see `hideWidgets`). */
+  let hideWidgets = options.hideWidgets;
   // The charts' profiles, each sampled for the widest a chart is drawn; null for one the
   // activities have nothing for.
   const chartSamples = Math.round(Math.min(600, Math.max(50, (W - 2 * margin) / (3 * unit))));
   const profiles = new Map<ChartKind, ChartProfile | null>();
-  for (const widget of widgets)
-    if (widget.kind === 'chart' && !profiles.has(widget.chart))
-      profiles.set(widget.chart, chartProfile(tracks, chartSamples, widget.chart));
+  /** Works out the profile of each chart among these widgets not worked out yet. */
+  const addProfiles = (list: Widget[]) => {
+    for (const widget of list)
+      if (widget.kind === 'chart' && !profiles.has(widget.chart))
+        profiles.set(widget.chart, chartProfile(tracks, chartSamples, widget.chart));
+  };
+  addProfiles(widgets);
 
   const headFade = 0.35; // seconds a head dot lingers after its track finishes
   const headRadius = 15 * unit;
@@ -1411,7 +1431,7 @@ export function createRenderer(
     });
     widgets.forEach((widget, k) => {
       const box = layout[k];
-      if (box && !options.hideWidgets) drawWidget(widget, box, values, t);
+      if (box && !hideWidgets) drawWidget(widget, box, values, t);
     });
     boxes = { widgets: layout.map((box) => (box ? frameBox(box) : null)) };
     if (options.watermark) {
@@ -1525,14 +1545,18 @@ export function createRenderer(
     };
   };
   let totalsShown: Totals | null = null;
+  /** The replay's frame drawn last, for `redrawLastFrame`; -1 before any. */
+  let lastDrawn = -1;
   /**
    * The totals card's widgets: the ones given, else the usual values without the title, which
    * the map behind the card still shows.
    */
   let totalsLayout: Widget[] | null = null;
+  let givenTotalsWidgets = options.totalsWidgets;
+  let hideTotalsWidgets = options.hideTotalsWidgets;
   const totalsWidgets = (): Widget[] =>
     (totalsLayout ??=
-      options.totalsWidgets ??
+      givenTotalsWidgets ??
       arrangeInLayout(
         totalsEntries(
           totals(),
@@ -1580,7 +1604,7 @@ export function createRenderer(
             countLabel: [singular, plural],
             units,
             widgets: totalsWidgets(),
-            hideWidgets: options.hideTotalsWidgets,
+            hideWidgets: hideTotalsWidgets,
           });
           return;
         }
@@ -1600,6 +1624,27 @@ export function createRenderer(
         : [1, 0, 0];
       drawScene(index, zoom, tx, ty);
       drawOverlay(t, zoom, tx, ty);
+      lastDrawn = index;
+    },
+    redrawLastFrame(widgetOptions: WidgetOptions): void {
+      if (lastDrawn < 0) throw new Error('No frame of the replay is drawn yet to draw again');
+      widgets = widgetOptions.widgets ?? startingWidgets();
+      hideWidgets = widgetOptions.hideWidgets;
+      givenTotalsWidgets = widgetOptions.totalsWidgets;
+      hideTotalsWidgets = widgetOptions.hideTotalsWidgets;
+      totalsLayout = null;
+      addProfiles(widgets);
+      // The routes are in already: the map and the routes are drawn as they stand.
+      const [zoom, tx, ty] = camera
+        ? [camera.zoom[lastDrawn], camera.tx[lastDrawn], camera.ty[lastDrawn]]
+        : [1, 0, 0];
+      drawScene(lastDrawn, zoom, tx, ty);
+      drawOverlay(lastDrawn / fps, zoom, tx, ty);
+    },
+    release(): void {
+      for (let i = 0; i < levels.length; i++) releaseLevel(i);
+      frame.width = 1;
+      frame.height = 1;
     },
     drawFinishedCard(card: 'totals' | 'end'): void {
       const base = copyFrame();
@@ -1612,12 +1657,14 @@ export function createRenderer(
           countLabel: [singular, plural],
           units,
           widgets: totalsWidgets(),
-          hideWidgets: options.hideTotalsWidgets,
+          hideWidgets: hideTotalsWidgets,
         });
       else drawEndCard(ctx, base, END_CARD_S, { width: W, height: H, fontFamily });
     },
     overlayBoxes: () => boxes,
-    widgets,
+    get widgets() {
+      return widgets;
+    },
     totalsCard: () => ({
       widgets: totalsWidgets(),
       values: totalsValues(totals(), [singular, plural], units) as Map<Metric, MetricValue>,

@@ -6,7 +6,7 @@ import type { ActivitySummary, Reply, Request } from '../messages.ts';
 import { DemoUnavailable, openDemo } from './demo.ts';
 import { Library } from './library.ts';
 import { planVideo } from './plan.ts';
-import { makePoster } from './poster.ts';
+import { forgetPoster, makePoster } from './poster.ts';
 import { ActivityStoreUnavailable } from './store.ts';
 import {
   forgetRideWithGps,
@@ -228,6 +228,8 @@ async function answer(request: Exclude<Request, { type: 'cancel' }>, signal: Abo
       return reply({ type: 'poster-made', id, ...poster });
     }
     case 'make-video': {
+      // A video needs the memory more than the preview kept to draw again.
+      forgetPoster();
       const { video, report } = await makeVideo(
         await tracks(),
         request.settings,
