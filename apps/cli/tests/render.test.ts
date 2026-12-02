@@ -822,6 +822,52 @@ describe('skipping ahead', () => {
   });
 });
 
+describe('drawing the last frame again', () => {
+  it('draws it with other widgets exactly as a renderer made with them would', async () => {
+    const settings = parseSettings({ preset: 'highlight', size: '180x320', 'end-card': false });
+    const still = async ({ hideWidgets = false, widgets = settings.widgets }) => {
+      const { renderer } = await prepareReplay(
+        [route()],
+        { ...settings, widgets },
+        {
+          createCanvas: (w, h) => createCanvas(w, h) as unknown as CanvasLike,
+          loadTiles: async (ids) => ({
+            tiles: ids.map((id) => ({ ...id, data: null })),
+            downloaded: 0,
+          }),
+          lastFrameOnly: true,
+          hideWidgets,
+        },
+      );
+      const last = renderer.replayFrames - 1;
+      renderer.skipTo(last);
+      renderer.renderFrame(last);
+      return renderer;
+    };
+    const pixels = (canvas: CanvasLike) =>
+      Buffer.from((canvas.getContext('2d') as Context2DLike).getImageData(0, 0, 180, 320).data);
+
+    const renderer = await still({});
+    const withWidgets = pixels(renderer.canvas);
+    const bare = pixels((await still({ hideWidgets: true })).canvas);
+    expect(bare.equals(withWidgets)).toBe(false);
+
+    renderer.redrawLastFrame({ hideWidgets: true });
+    expect(pixels(renderer.canvas).equals(bare)).toBe(true);
+    renderer.redrawLastFrame({});
+    expect(pixels(renderer.canvas).equals(withWidgets)).toBe(true);
+
+    // A widget moved: as drawn from the start with it there.
+    const moved = renderer.widgets.map((widget, i) => (i === 0 ? { ...widget, y: 40 } : widget));
+    renderer.redrawLastFrame({ widgets: moved });
+    expect(renderer.widgets).toEqual(moved);
+    expect(pixels(renderer.canvas).equals(withWidgets)).toBe(false);
+    expect(pixels(renderer.canvas).equals(pixels((await still({ widgets: moved })).canvas))).toBe(
+      true,
+    );
+  });
+});
+
 describe('the end card', () => {
   const width = 270;
   const height = 480;

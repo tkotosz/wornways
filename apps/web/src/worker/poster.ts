@@ -7,6 +7,7 @@ import {
   prepareReplay,
   selectTracks,
   type CanvasLike,
+  type ReplayParts,
   type SettingsInput,
   type TileLoader,
   type Track,
@@ -29,6 +30,20 @@ export function previewSize(frame: { width: number; height: number }, longSide: 
 }
 
 /**
+ * The preview made last, kept to draw again: when only its widgets change (one is moved, or
+ * the editor draws them itself), its last frame is drawn again with them, instead of the whole
+ * replay being prepared again. It goes with the activities it was made from and every setting
+ * but the widgets, and is let go before a video is made, for the memory.
+ */
+let kept: { library: Track[]; key: string; replay: ReplayParts } | null = null;
+
+/** Lets go of the preview made last (see `kept`). */
+export function forgetPoster(): void {
+  kept?.replay.renderer.release();
+  kept = null;
+}
+
+/**
  * Draws a still of the video the settings describe, at preview size, as a PNG: its last
  * frame, or for the ending the finished totals card over it when the video has one, else the
  * finished end card, else the last frame. With it come the widgets drawn, where each was
@@ -47,28 +62,48 @@ export async function makePoster(
   bare = false,
 ): Promise<Poster> {
   const settings = parseSettings(input);
-  const selection = selectTracks(library, settings);
-  if (selection.problem) throw new VideoProblem(problemText(selection.problem, settings));
-
-  const size = previewSize(settings, longSide);
-  await loadFont();
-  const replay = await prepareReplay(selection.tracks, settings, {
-    createCanvas: (w, h) => new OffscreenCanvas(w, h) as unknown as CanvasLike,
-    loadTiles,
-    signal,
-    size,
-    // The replay's last frame: the finished picture, not the end card after it.
-    lastFrameOnly: true,
+  const widgetOptions = {
+    widgets: settings.widgets ?? undefined,
+    totalsWidgets: settings.totalsWidgets ?? undefined,
     hideWidgets: bare && scene === 'replay',
     hideTotalsWidgets: bare,
-  });
-  if (signal.aborted) throw new Canceled();
+  };
+  const key = JSON.stringify({ ...settings, widgets: null, totalsWidgets: null, longSide });
+  const same =
+    kept?.key === key &&
+    kept.library.length === library.length &&
+    kept.library.every((activity, i) => activity === library[i]);
+  let replay: ReplayParts;
+  if (kept && same) {
+    replay = kept.replay;
+    replay.renderer.redrawLastFrame(widgetOptions);
+  } else {
+    forgetPoster();
+    const selection = selectTracks(library, settings);
+    if (selection.problem) throw new VideoProblem(problemText(selection.problem, settings));
+
+    const size = previewSize(settings, longSide);
+    await loadFont();
+    replay = await prepareReplay(selection.tracks, settings, {
+      createCanvas: (w, h) => new OffscreenCanvas(w, h) as unknown as CanvasLike,
+      loadTiles,
+      signal,
+      size,
+      // The replay's last frame: the finished picture, not the end card after it.
+      lastFrameOnly: true,
+      hideWidgets: widgetOptions.hideWidgets,
+      hideTotalsWidgets: widgetOptions.hideTotalsWidgets,
+    });
+    if (signal.aborted) throw new Canceled();
+
+    const last = replay.renderer.replayFrames - 1;
+    replay.renderer.skipTo(last);
+    if (signal.aborted) throw new Canceled();
+    replay.renderer.renderFrame(last);
+    kept = { library, key, replay };
+  }
 
   const { renderer } = replay;
-  const last = renderer.replayFrames - 1;
-  renderer.skipTo(last);
-  if (signal.aborted) throw new Canceled();
-  renderer.renderFrame(last);
   const boxes = scene === 'replay' ? renderer.overlayBoxes() : { widgets: [] };
   // The totals card is for several activities only, as in the video.
   const totalsCard = scene === 'ending' && settings.totalsCard;

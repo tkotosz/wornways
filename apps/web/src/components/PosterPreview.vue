@@ -80,12 +80,17 @@ function toStart(event: Event, play: boolean): void {
 
 /** The picture's box, measured for how large to draw the still and a draft. */
 const box = ref<HTMLElement | null>(null);
-/** The longer side to draw at, for how large the picture shows; 480 until it is measured. */
+/**
+ * The longer side to draw at, for the largest the picture has shown; 480 until it is measured.
+ * Never smaller again: a section that shows the picture smaller (Overlay, with its settings
+ * taking more room) then shows the same picture, without drawing it again.
+ */
 const longSide = ref(480);
 const boxSize = new ResizeObserver(([entry]) => {
   if (!entry) return;
   const { width, height } = entry.contentRect;
-  longSide.value = previewLongSide(Math.max(width, height), window.devicePixelRatio || 1);
+  const needed = previewLongSide(Math.max(width, height), window.devicePixelRatio || 1);
+  if (needed > longSide.value) longSide.value = needed;
 });
 onMounted(() => {
   if (box.value) boxSize.observe(box.value);
@@ -208,11 +213,10 @@ watch(
     clearTimeout(timer);
     cancel?.();
     cancel = null;
+    // Another section's picture: drawn at once, as nothing is being dragged.
+    const section = previous !== undefined && (scene !== previous[2] || bare !== previous[3]);
     // Another picture altogether: the old one would show the widgets twice, or none.
-    if (
-      (radius !== previous?.[1] || scene !== previous?.[2] || bare !== previous?.[3]) &&
-      url.value
-    ) {
+    if ((section || radius !== previous?.[1]) && url.value) {
       URL.revokeObjectURL(url.value);
       url.value = '';
     }
@@ -223,7 +227,7 @@ watch(
     draftError.value = '';
     error.value = '';
     busy.value = true;
-    timer = setTimeout(() => void draw(), PAUSE_MS);
+    timer = setTimeout(() => void draw(), section ? 0 : PAUSE_MS);
   },
   { immediate: true },
 );
