@@ -41,7 +41,6 @@ import { Canceled, type EngineClient } from '../engine-client.ts';
 import type { Poster, PosterScene, Progress } from '../messages.ts';
 import { DRAFT_LONG_SIDE, previewLongSide } from '../preview-size.ts';
 import { useWatchEarly } from '../use-watch-early.ts';
-import { waitText } from '../watch-early.ts';
 import MakingOverlay from './MakingOverlay.vue';
 
 const props = withDefaults(
@@ -131,7 +130,7 @@ const drafting = ref<{ progress: Progress; cancel: () => void } | null>(null);
  */
 const streamVideo = ref<HTMLVideoElement | null>(null);
 const early = useWatchEarly(streamVideo);
-const { stream, watching, streamable, madeShare, untilPlayable, shownWait, caughtUp } = early;
+const { stream, watching, streamable, madeShare, shownWait, caughtUp, ready } = early;
 /** Whether the draft being made shows: it plays, and the picture is not being edited. */
 const showsStream = computed(() => watching.value && (!props.editing || playing.value));
 const draftError = ref('');
@@ -354,22 +353,13 @@ onBeforeUnmount(() => {
             <span class="bar" aria-hidden="true"
               ><span :style="{ width: `${draftShare * 100}%` }"
             /></span>
-            <span
-              v-if="streamable && untilPlayable > 0 && untilPlayable < Infinity"
-              data-testid="preview-starts-in"
-              >Starts playing in {{ waitText(shownWait) }}</span
-            >
             <span class="actions">
-              <button
-                v-if="streamable && untilPlayable < Infinity"
-                type="button"
-                class="link"
-                @click="early.startWatching"
-              >
+              <button v-if="ready" type="button" class="link" @click="early.startWatching">
                 Watch now
               </button>
               <button type="button" class="link" @click="stopDraft">Cancel</button>
             </span>
+            <span v-if="ready" data-testid="watch-note">Watch while the rest is made.</span>
           </div>
           <span v-else-if="busy" class="status">Drawing preview…</span>
           <span v-else-if="error" class="status error">{{ error }}</span>

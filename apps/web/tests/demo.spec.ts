@@ -196,6 +196,13 @@ test('plays the video while the rest of it is made', async ({ page, context }) =
   await offlineMap(context);
   await openDemo(page, 'Multiday trip');
   await render(page);
+  // Once the rest will be made in time, it can be watched while it is made.
+  const watchNow = renderPopup(page).getByRole('button', { name: 'Watch now' });
+  await expect(watchNow).toBeVisible({ timeout: 150_000 });
+  await expect(renderPopup(page).getByTestId('watch-note')).toHaveText(
+    'Watch while the rest of your video is made.',
+  );
+  await watchNow.click();
   // It plays before it is complete, with how much is made on the picture.
   await expect(page.getByTestId('making')).toBeVisible({ timeout: 150_000 });
   await expect(page.getByTestId('making')).toContainText(/Making · \d+%/);
@@ -206,6 +213,11 @@ test('plays the video while the rest of it is made', async ({ page, context }) =
         .evaluate((video) => (video as unknown as { currentTime: number }).currentTime),
     )
     .toBeGreaterThan(0);
+  // The player's bar has the video's whole length from the start, as a streamed video's has.
+  const length = await page
+    .getByTestId('stream')
+    .evaluate((video) => (video as unknown as { duration: number }).duration);
+  expect(length).toBeGreaterThan(40);
   // Once complete, it is the video, ready to download, playing on.
   await expect(page.getByTestId('result')).toBeVisible({ timeout: 150_000 });
   await expect(page.getByTestId('making')).toHaveCount(0);
@@ -221,7 +233,8 @@ test('plays the quick draft in the editor while the rest of it is made', async (
   await openDemo(page, 'Multiday trip');
   await page.getByRole('button', { name: 'Play preview' }).click();
   const preview = page.getByTestId('preview');
-  await expect(preview.getByTestId('making')).toBeVisible({ timeout: 150_000 });
+  await preview.getByRole('button', { name: 'Watch now' }).click({ timeout: 150_000 });
+  await expect(preview.getByTestId('making')).toBeVisible();
   await expect
     .poll(() =>
       preview

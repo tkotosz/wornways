@@ -238,7 +238,13 @@ async function answer(request: Exclude<Request, { type: 'cancel' }>, signal: Abo
         request.stream
           ? (stream) =>
               stream.kind === 'type'
-                ? reply({ type: 'video-type', id, mime: stream.mime, fps: stream.fps })
+                ? reply({
+                    type: 'video-type',
+                    id,
+                    mime: stream.mime,
+                    fps: stream.fps,
+                    seconds: stream.seconds,
+                  })
                 : reply({ type: 'video-piece', id, data: stream.data, position: stream.position }, [
                     stream.data,
                   ])

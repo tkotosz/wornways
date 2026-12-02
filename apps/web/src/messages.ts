@@ -106,7 +106,7 @@ export type Reply =
   | { type: 'places'; id: number; places: FrequentPlace[] }
   | { type: 'progress'; id: number; progress: Progress }
   /** A streamed video's type (with its codec's details), once known. */
-  | { type: 'video-type'; id: number; mime: string; fps: number }
+  | { type: 'video-type'; id: number; mime: string; fps: number; seconds: number }
   /** A piece of a streamed video, in order: its bytes and where they go in the file. */
   | { type: 'video-piece'; id: number; data: ArrayBuffer; position: number }
   | { type: 'video-made'; id: number; video: ArrayBuffer; report: VideoReport }

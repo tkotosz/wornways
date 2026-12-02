@@ -20,7 +20,6 @@ import type { MadeVideo } from '../made-video.ts';
 import type { PlanReport, Progress } from '../messages.ts';
 import MakingOverlay from '../components/MakingOverlay.vue';
 import { useWatchEarly } from '../use-watch-early.ts';
-import { waitText } from '../watch-early.ts';
 
 const props = defineProps<{
   engine: EngineClient;
@@ -59,7 +58,7 @@ let cancel: (() => void) | null = null;
 
 const streamVideo = ref<HTMLVideoElement | null>(null);
 const early = useWatchEarly(streamVideo);
-const { stream, watching, streamable, madeShare, untilPlayable, shownWait, caughtUp } = early;
+const { stream, watching, streamable, madeShare, shownWait, caughtUp, ready } = early;
 
 // Settings that change while it shows (as they may from elsewhere) stop the video made.
 watch(settingsKey, () => {
@@ -251,13 +250,13 @@ onBeforeUnmount(() => {
           <span class="keep-open" data-testid="keep-open"
             >Keep Wornways open until your video is ready.</span
           >
-          <template v-if="streamable && untilPlayable > 0 && untilPlayable < Infinity">
-            <span class="starts" data-testid="starts-in"
-              >Starts playing in {{ waitText(shownWait) }}</span
-            >
-            <button type="button" class="secondary watch" @click="early.startWatching">
+          <template v-if="ready && !watching">
+            <button type="button" class="primary watch" @click="early.startWatching">
               Watch now
             </button>
+            <span class="starts" data-testid="watch-note"
+              >Watch while the rest of your video is made.</span
+            >
           </template>
         </div>
         <button v-else-if="error" type="button" class="secondary" @click="make">Try again</button>

@@ -89,6 +89,13 @@ export function streamPlayer(): StreamPlayer | null {
         }
         buffer.addEventListener('updateend', pump);
         buffer.addEventListener('error', () => (broken.value = true));
+        // Its whole length from the start: the player's bar has its final length, with the
+        // part not made yet shown as still loading, as a streamed video's is.
+        try {
+          media.duration = message.seconds;
+        } catch {
+          // Without it the bar grows with what is made.
+        }
         pump();
       });
     },

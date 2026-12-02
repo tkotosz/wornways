@@ -2,10 +2,11 @@
 // it plays (stream-player.ts), how far the video is made and how fast, and when playback can
 // start or go on (watch-early.ts).
 //
-// It starts once the rest will be made before playback gets there, counting on less than the
-// pace measured (START_TRUST), and on less again each time it caught up anyway. Caught up, it
-// pauses and goes on by the same rule from where it is, rather than stopping every few
-// seconds. The pace is the slower of the pace since the first frame and over the last 10 s.
+// It can start (`ready`, Watch now) once the rest will be made before playback gets there,
+// counting on less than the pace measured (START_TRUST), and on less again each time it caught
+// up anyway. Caught up, it pauses and goes on by itself by the same rule from where it is,
+// rather than stopping every few seconds. The pace is the slower of the pace since the first
+// frame and over the last 10 s.
 
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { VideoStreamMessage } from './engine-client.ts';
@@ -29,6 +30,11 @@ export function useWatchEarly(video: Ref<HTMLVideoElement | null>) {
   const trust = ref(START_TRUST);
   /** Where playback caught up with what is made and waits, in seconds; null: it does not. */
   const caughtUp = ref<number | null>(null);
+  /**
+   * Whether it can start: the rest will be made before playback gets there. Once so, it stays
+   * so, so Watch now does not come and go as the pace swings.
+   */
+  const ready = ref(false);
   let fps = 0;
   let samples: { at: number; made: number }[] = [];
 
@@ -57,6 +63,7 @@ export function useWatchEarly(video: Ref<HTMLVideoElement | null>) {
     total.value = 0;
     pace.value = 0;
     trust.value = START_TRUST;
+    ready.value = false;
     fps = 0;
     samples = [];
     if (!player) return undefined;
@@ -121,7 +128,7 @@ export function useWatchEarly(video: Ref<HTMLVideoElement | null>) {
 
   watch(untilPlayable, (seconds) => {
     if (seconds !== 0) return;
-    if (!watching.value) startWatching();
+    if (!watching.value) ready.value = streamable.value;
     else if (caughtUp.value !== null) {
       caughtUp.value = null;
       play();
@@ -157,6 +164,7 @@ export function useWatchEarly(video: Ref<HTMLVideoElement | null>) {
     watching.value = false;
     drawing.value = false;
     caughtUp.value = null;
+    ready.value = false;
   }
 
   return {
@@ -167,6 +175,7 @@ export function useWatchEarly(video: Ref<HTMLVideoElement | null>) {
     untilPlayable,
     shownWait,
     caughtUp,
+    ready,
     begin,
     progress,
     startWatching,

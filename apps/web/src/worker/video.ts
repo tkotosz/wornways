@@ -70,7 +70,7 @@ export class Canceled extends Error {}
 
 /** What a streamed video hands the page as it is made: its type, then each piece in order. */
 export type VideoStream =
-  | { kind: 'type'; mime: string; fps: number }
+  | { kind: 'type'; mime: string; fps: number; seconds: number }
   | { kind: 'piece'; data: ArrayBuffer; position: number };
 
 /**
@@ -172,7 +172,13 @@ export async function makeVideo(
       renderer.renderFrame(f);
       await Promise.race([source.add(f / fps, 1 / fps), canvases.lost]);
       // Its type, with the codec's details, is known once the first frame is encoded.
-      if (f === 0 && onStream) onStream({ kind: 'type', mime: await output.getMimeType(), fps });
+      if (f === 0 && onStream)
+        onStream({
+          kind: 'type',
+          mime: await output.getMimeType(),
+          fps,
+          seconds: renderer.frameCount / fps,
+        });
       if (f % 15 === 0) onProgress({ stage: 'drawing', done: f + 1, total: frames });
     }
     onProgress({ stage: 'finishing' });
