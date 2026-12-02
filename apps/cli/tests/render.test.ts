@@ -495,6 +495,41 @@ describe('the totals card', () => {
     expect(still('end').equals(last)).toBe(false);
   });
 
+  it('holds the finished card for the totals pause, then plays the end card', () => {
+    const second = route();
+    second.id = 'second';
+    second.startTime += 86_400_000;
+    const renderer = createRenderer(
+      [route(), second],
+      chronologicalTimeline([5_000, 5_000], { duration: 1 }),
+      (w, h) => createCanvas(w, h) as unknown as CanvasLike,
+      { width: 270, height: 480, fps: 10, totalsCard: true, totalsPause: 1, endCard: true },
+    );
+    const pixels = () =>
+      Buffer.from(
+        (renderer.canvas.getContext('2d') as Context2DLike).getImageData(0, 0, 270, 480).data,
+      );
+
+    // 1 s of replay, the totals card's 3.4 s and 1 s of pause, then the end card's 3.2 s.
+    expect(renderer.frameCount).toBe(10 + 34 + 10 + 32);
+    for (let f = 0; f < 10 + 34; f++) renderer.renderFrame(f);
+    const finished = pixels();
+    for (let f = 10 + 34; f < 10 + 34 + 10; f++) {
+      renderer.renderFrame(f);
+      expect(pixels().equals(finished)).toBe(true);
+    }
+    // The end card follows the pause: its first frames start fading the card out.
+    for (let f = 10 + 34 + 10; f < 10 + 34 + 10 + 16; f++) renderer.renderFrame(f);
+    expect(pixels().equals(finished)).toBe(false);
+  });
+
+  it('adds no frames for a totals pause without the totals card', () => {
+    const timeline = chronologicalTimeline([5_000], { duration: 2 });
+    const create = (w: number, h: number) => createCanvas(w, h) as unknown as CanvasLike;
+    const options = { width: 90, height: 160, fps: 10, totalsPause: 2 };
+    expect(createRenderer([route()], timeline, create, options).frameCount).toBe(20);
+  });
+
   it('shows the usual totals unless told otherwise, and the widgets given when told', () => {
     const automatic = lastTotalsFrame();
     const distance = {

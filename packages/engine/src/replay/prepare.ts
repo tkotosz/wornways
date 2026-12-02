@@ -193,6 +193,7 @@ export async function prepareReplay(
     endPause: settings.endPause,
     endCard: settings.endCard,
     totalsCard: settings.totalsCard,
+    totalsPause: settings.totalsPause,
     totalsWidgets: settings.totalsWidgets ?? undefined,
     hideTotalsWidgets: options.hideTotalsWidgets,
     watermark: settings.watermark,

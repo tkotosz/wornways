@@ -53,7 +53,9 @@ export const PRESETS: Record<Preset, PresetDefinition> = {
     settings: {
       duration: '60',
       camera: 'home',
+      'end-pause': '1',
       'totals-card': true,
+      'totals-pause': '1',
       layout: 'hero',
     },
   },

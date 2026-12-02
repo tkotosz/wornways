@@ -151,3 +151,26 @@ test('offers the totals card for a single activity too, off until switched on', 
     })
     .toBe(1);
 });
+
+test('pauses a second on the map and on the totals with Year in review, the totals pause with the card', async ({
+  page,
+  context,
+}) => {
+  page.setDefaultTimeout(15_000);
+  await offlineMap(context);
+  await openDemo(page, 'Year in review');
+  await openSection(page, 'Ending');
+  const endPause = page.getByRole('slider', { name: 'End pause' });
+  const totalsPause = page
+    .getByTestId('group-totals')
+    .getByRole('slider', { name: 'Totals pause' });
+  await expect(endPause).toHaveValue('1');
+  await expect(totalsPause).toHaveValue('1');
+
+  // Set apart from the preset; without the totals card there is no pause after it.
+  await totalsPause.fill('2.5');
+  await totalsPause.dispatchEvent('change');
+  await expect(totalsPause).toHaveValue('2.5');
+  await page.getByTestId('group-totals').getByRole('switch', { name: 'Totals card' }).click();
+  await expect(totalsPause).toBeHidden();
+});

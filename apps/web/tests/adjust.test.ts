@@ -90,7 +90,7 @@ describe('the settings offered', () => {
     expect(names('end-card')).toEqual(['end-card']);
     expect(names('camera')).toEqual(['camera', 'camera-zoom']);
     expect(names('map')).toEqual(['map']);
-    expect(names('totals')).toEqual(['totals-card']);
+    expect(names('totals')).toEqual(['totals-card', 'totals-pause']);
   });
 
   it('calls the video length its duration', () => {

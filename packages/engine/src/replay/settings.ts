@@ -83,6 +83,8 @@ export type RenderSettings = {
 
   /** Whether a video of several activities shows their totals after the replay. */
   totalsCard: boolean;
+  /** Seconds the finished totals card stays on screen; added to the video's length. */
+  totalsPause: number;
   /** What the totals card shows; null: the title and the usual totals. */
   totalsWidgets: Widget[] | null;
   /** Distances, heights, speeds and temperatures in metric or imperial units. */
@@ -457,6 +459,16 @@ export const SETTINGS: readonly SettingDefinition[] = [
       'moving time and the climb. On with the recap preset.',
   },
   {
+    name: 'totals-pause',
+    label: 'Totals pause',
+    group: 'look',
+    kind: { type: 'number', min: 0, max: 10, unit: 's' },
+    default: '0',
+    help:
+      'Seconds the finished totals card stays on screen, before the end card or the end of ' +
+      'the video. Added to the video’s length. Only with the totals card.',
+  },
+  {
     name: 'totals-layout',
     label: 'Totals card layout',
     group: 'look',
@@ -754,6 +766,7 @@ export function parseSettings(input: SettingsInput): RenderSettings {
     fps: Number(choice('fps')),
     widgets: widgetList('widgets', METRICS, { chart: true }),
     totalsCard: flag('totals-card'),
+    totalsPause: number('totals-pause'),
     totalsWidgets: widgetList('totals-widgets', TOTALS_FIELDS, { chart: false }),
     endCard: flag('end-card'),
     watermark: flag('watermark'),
