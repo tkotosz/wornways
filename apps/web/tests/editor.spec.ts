@@ -366,7 +366,7 @@ test.describe('the editor on a phone', () => {
     const column = picture.width * 0.43 * 0.92;
     const widths = await values.locator('.value').evaluateAll((numbers) =>
       numbers.map((number) => {
-        const range = document.createRange();
+        const range = number.ownerDocument.createRange();
         range.selectNodeContents(number);
         return range.getBoundingClientRect().width;
       }),
