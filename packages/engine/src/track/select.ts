@@ -108,6 +108,38 @@ export function matchActivities(activities: Track[], settings: RenderSettings): 
   return match;
 }
 
+/** What cleaning an activity gives: where its edges were trimmed, and the cleaned track. */
+type Cleaned = {
+  start: number;
+  end: number;
+  /** The cleaned points and their sensor values; null when too little was left. */
+  kept: Pick<Track, 'points' | 'sensors'> | null;
+  elapsedSeconds: number;
+};
+
+/**
+ * Each activity cleaned, kept with it. Cleaning depends on its points alone, and the same
+ * activities are selected again and again (every preview, plan and video). Only what comes of
+ * the points is kept: the name and the rest are read from the activity each time.
+ */
+const cleanings = new WeakMap<Track, Cleaned>();
+
+function cleaningOf(activity: Track): Cleaned {
+  const known = cleanings.get(activity);
+  if (known) return known;
+  const trim = trimEdgeJumps(activity);
+  const raw = trim.track.points;
+  const c = cleanTrack(trim.track, { edgeJumpM: 0 });
+  const cleaned: Cleaned = {
+    start: trim.start,
+    end: trim.end,
+    kept: c && { points: c.points, sensors: c.sensors },
+    elapsedSeconds: raw[raw.length - 1],
+  };
+  cleanings.set(activity, cleaned);
+  return cleaned;
+}
+
 /**
  * Picks the activities the settings ask for (see `matchActivities`), cleans their tracks
  * and applies the pace setting.
@@ -131,13 +163,10 @@ export function selectTracks(activities: Track[], settings: RenderSettings): Sel
   const original = settings.trimRadius ? new Map(kept.map((t) => [t.id, t])) : undefined;
   const cleaned: Track[] = [];
   for (const t of kept) {
-    const trim = trimEdgeJumps(t);
-    if (trim.start || trim.end)
-      selection.trimmed.push({ track: t, start: trim.start, end: trim.end });
-    const c = cleanTrack(trim.track, { edgeJumpM: 0 });
+    const c = cleaningOf(t);
+    if (c.start || c.end) selection.trimmed.push({ track: t, start: c.start, end: c.end });
     // Cleaning shortens long pauses; the time in total keeps them.
-    const raw = trim.track.points;
-    if (c) cleaned.push({ ...c, startTime: t.startTime, elapsedSeconds: raw[raw.length - 1] });
+    if (c.kept) cleaned.push({ ...t, ...c.kept, elapsedSeconds: c.elapsedSeconds });
   }
   cleaned.sort((a, b) => a.startTime - b.startTime);
   for (const t of cleaned.filter((c) => trackLengthM(c) < MIN_LENGTH_M)) {

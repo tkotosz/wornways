@@ -376,7 +376,7 @@ test('fetches calories only for a video that shows them, and keeps them', async 
     .getByRole('dialog', { name: 'Stats' })
     .getByRole('button', { name: / Calories$/ })
     .click();
-  const calories = page.getByRole('button', { name: /^Calories/ });
+  const calories = page.getByRole('button', { name: /^Calories:/ });
   await expect(calories).toBeVisible();
   await expect.poll(() => mock.calories).toEqual([rideId]);
 

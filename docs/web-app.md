@@ -419,14 +419,21 @@ drawing each. The editor's settings are remembered for the next visit.
 
 - The preview is drawn as large as it shows: its longer side on the screen, in device
   pixels, rounded up to a step (480, 720, 960, 1280 or 1920 pixels), so a window being
-  resized draws it again only now and then; never larger than the video itself. Measured on
+  resized draws it again only now and then; never larger than the video itself, and never
+  smaller than it has been drawn, so a section that shows it smaller (Overlay, with more
+  settings under it) shows the same picture. Measured on
   a desktop, the still takes as long at 1920 pixels as at 480. Over the picture, not on it,
   a band says it is a preview, or while the draft plays that it is a quick draft of lower
   quality, with its frame rate; Edit sits in it, so nothing covers the video.
 - The worker sets up the replay at that size, skips to the last frame without drawing the frames before it (their routes still build up the
   heatmap), draws that frame and hands it to the page as an image.
+- The worker keeps the replay of the last preview, with the activities and settings it was
+  made from. A change of the widgets alone (one moved, or a section where the editor draws
+  them itself over a picture without them) draws its last frame again, which takes a fraction
+  of a second, instead of setting up the replay again. It is let go before a video or draft
+  is made, which needs the memory more.
 - A change of settings draws a new preview after a short pause, and cancels a preview
-  still being drawn. Measured on a desktop: about 0.3 s for one activity, 0.5–1.1 s for a
+  still being drawn; a change of section draws it at once. Measured on a desktop: about 0.3 s for one activity, 0.5–1.1 s for a
   month or a year, 4.5 s for about 770 activities at once; the earlier picture stays
   until the new one is ready.
 - The still is the replay's last frame, except in the Ending section: there it is how the

@@ -160,11 +160,20 @@ export function cleanTrack(track: Track, options: CleanOptions = {}): Track | nu
   };
 }
 
+/**
+ * Lengths by points: a selection keeps its activities' points from one time to the next (see
+ * `selectTracks`), and their length is asked for again and again (every plan and preview).
+ */
+const lengths = new WeakMap<Float64Array, number>();
+
 export function trackLengthM(track: Pick<Track, 'points'>): number {
   const p = track.points;
+  const known = lengths.get(p);
+  if (known !== undefined) return known;
   let total = 0;
   for (let i = STRIDE; i < p.length; i += STRIDE)
     total += distanceM(p[i - STRIDE + 1], p[i - STRIDE], p[i + 1], p[i]);
+  lengths.set(p, total);
   return total;
 }
 
