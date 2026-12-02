@@ -40,6 +40,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Canceled, type EngineClient } from '../engine-client.ts';
 import type { Poster, PosterScene, Progress } from '../messages.ts';
 import { DRAFT_LONG_SIDE, previewLongSide } from '../preview-size.ts';
+import { useWatchEarly } from '../use-watch-early.ts';
+import { waitText } from '../watch-early.ts';
+import MakingOverlay from './MakingOverlay.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -122,6 +125,15 @@ const shownDraft = computed(() =>
 const draftUrl = computed(() => shownDraft.value?.url ?? '');
 /** The draft being made: how far it is, and how to stop it. */
 const drafting = ref<{ progress: Progress; cancel: () => void } | null>(null);
+/**
+ * The draft played while it is made (use-watch-early.ts), where the browser can: not for the
+ * ending, which starts near the end of the replay.
+ */
+const streamVideo = ref<HTMLVideoElement | null>(null);
+const early = useWatchEarly(streamVideo);
+const { stream, watching, streamable, madeShare, untilPlayable, shownWait, caughtUp } = early;
+/** Whether the draft being made shows: it plays, and the picture is not being edited. */
+const showsStream = computed(() => watching.value && (!props.editing || playing.value));
 const draftError = ref('');
 
 const draftStatus = computed(() => {
@@ -140,6 +152,7 @@ const draftShare = computed(() => {
 function stopDraft(): void {
   drafting.value?.cancel();
   drafting.value = null;
+  early.stop();
 }
 
 async function play(): Promise<void> {
@@ -149,12 +162,18 @@ async function play(): Promise<void> {
   stopDraft();
   draftError.value = '';
   const settingsKey = key.value;
+  const onStream = startAt.value === 0 ? early.begin() : undefined;
   const task = props.engine.makeVideo(
     props.settings,
     (progress) => {
-      if (drafting.value?.cancel === task.cancel) drafting.value.progress = progress;
+      if (drafting.value?.cancel !== task.cancel) return;
+      drafting.value.progress = progress;
+      early.progress(progress);
     },
-    { draft: { longSide: Math.min(longSide.value, DRAFT_LONG_SIDE) } },
+    {
+      draft: { longSide: Math.min(longSide.value, DRAFT_LONG_SIDE) },
+      ...(onStream ? { onStream } : {}),
+    },
   );
   drafting.value = { progress: { stage: 'choosing' }, cancel: task.cancel };
   try {
@@ -163,8 +182,11 @@ async function play(): Promise<void> {
     dropDraft();
     const { width, height, fps } = report;
     draft.value = { key: settingsKey, url: URL.createObjectURL(video), width, height, fps };
+    // One already playing plays on; the finished draft plays it again later.
+    early.finish();
   } catch (caught) {
     if (drafting.value?.cancel !== task.cancel || caught instanceof Canceled) return;
+    early.stop();
     draftError.value = caught instanceof Error ? caught.message : String(caught);
   }
   drafting.value = null;
@@ -252,17 +274,45 @@ onBeforeUnmount(() => {
     <div class="fit">
       <div class="player" :style="{ '--ratio': frame.width / frame.height }">
         <div class="band">
-          <span v-if="shownDraft" data-testid="draft-note">
+          <span v-if="shownDraft && !showsStream" data-testid="draft-note">
             Quick draft · {{ shownDraft.fps }} fps · lower quality
           </span>
+          <span v-else-if="showsStream" data-testid="draft-note">Quick draft · lower quality</span>
           <span v-else>Preview</span>
-          <button v-if="editing && draftUrl" type="button" class="edit" @click="playing = false">
+          <button
+            v-if="editing && (draftUrl || showsStream)"
+            type="button"
+            class="edit"
+            @click="playing = false"
+          >
             Edit
           </button>
         </div>
         <div ref="box" class="frame" :style="{ aspectRatio: aspect }">
+          <!-- The draft as it is made: in place from the start (its stream opens once it has a
+               source), shown once it plays. -->
           <video
-            v-if="draftUrl"
+            v-if="stream && streamable"
+            v-show="showsStream"
+            ref="streamVideo"
+            :src="stream.url"
+            :poster="url || undefined"
+            data-testid="preview-stream"
+            aria-label="Preview of the video"
+            controls
+            muted
+            playsinline
+            disableremoteplayback
+            @error="stream.broken.value = true"
+            @waiting="early.onWaiting"
+          />
+          <MakingOverlay
+            v-if="showsStream && drafting"
+            :share="madeShare"
+            :waiting="caughtUp !== null ? shownWait : null"
+          />
+          <video
+            v-if="draftUrl && !showsStream"
             :src="draftUrl"
             :poster="url || undefined"
             data-testid="preview-video"
@@ -276,7 +326,7 @@ onBeforeUnmount(() => {
             @ended="toStart($event, true)"
           />
           <img
-            v-else-if="url"
+            v-else-if="url && !showsStream"
             :src="url"
             :alt="
               scene === 'ending'
@@ -285,7 +335,7 @@ onBeforeUnmount(() => {
             "
           />
           <slot
-            v-if="editing && url && !draftUrl"
+            v-if="editing && url && !draftUrl && !showsStream"
             name="layer"
             :ratio="frame.width / frame.height"
             :size="{ width: frame.width, height: frame.height }"
@@ -299,12 +349,27 @@ onBeforeUnmount(() => {
           >
             <span aria-hidden="true">▶</span>
           </button>
-          <div v-if="drafting" class="status making" role="status">
+          <div v-if="drafting && !showsStream" class="status making" role="status">
             <span>{{ draftStatus }}</span>
             <span class="bar" aria-hidden="true"
               ><span :style="{ width: `${draftShare * 100}%` }"
             /></span>
-            <button type="button" class="link" @click="stopDraft">Cancel</button>
+            <span
+              v-if="streamable && untilPlayable > 0 && untilPlayable < Infinity"
+              data-testid="preview-starts-in"
+              >Starts playing in {{ waitText(shownWait) }}</span
+            >
+            <span class="actions">
+              <button
+                v-if="streamable && untilPlayable < Infinity"
+                type="button"
+                class="link"
+                @click="early.startWatching"
+              >
+                Watch now
+              </button>
+              <button type="button" class="link" @click="stopDraft">Cancel</button>
+            </span>
           </div>
           <span v-else-if="busy" class="status">Drawing preview…</span>
           <span v-else-if="error" class="status error">{{ error }}</span>
@@ -409,6 +474,11 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   gap: 0.35rem;
+}
+
+.making .actions {
+  display: flex;
+  gap: 1rem;
 }
 
 .bar {

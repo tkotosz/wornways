@@ -196,8 +196,9 @@ test('plays the video while the rest of it is made', async ({ page, context }) =
   await offlineMap(context);
   await openDemo(page, 'Multiday trip');
   await render(page);
-  // It plays before it is complete: the line under it says the rest is still being made.
-  await expect(page.getByTestId('still-making')).toBeVisible({ timeout: 150_000 });
+  // It plays before it is complete, with how much is made on the picture.
+  await expect(page.getByTestId('making')).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByTestId('making')).toContainText(/Making · \d+%/);
   await expect
     .poll(() =>
       page
@@ -207,6 +208,28 @@ test('plays the video while the rest of it is made', async ({ page, context }) =
     .toBeGreaterThan(0);
   // Once complete, it is the video, ready to download, playing on.
   await expect(page.getByTestId('result')).toBeVisible({ timeout: 150_000 });
-  await expect(page.getByTestId('still-making')).toHaveCount(0);
+  await expect(page.getByTestId('making')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Download', exact: true })).toBeVisible();
+});
+
+test('plays the quick draft in the editor while the rest of it is made', async ({
+  page,
+  context,
+}) => {
+  page.setDefaultTimeout(15_000);
+  await offlineMap(context);
+  await openDemo(page, 'Multiday trip');
+  await page.getByRole('button', { name: 'Play preview' }).click();
+  const preview = page.getByTestId('preview');
+  await expect(preview.getByTestId('making')).toBeVisible({ timeout: 150_000 });
+  await expect
+    .poll(() =>
+      preview
+        .getByTestId('preview-stream')
+        .evaluate((video) => (video as unknown as { currentTime: number }).currentTime),
+    )
+    .toBeGreaterThan(0);
+  // Done, it plays on; the draft is kept for the next Play.
+  await expect(preview.getByTestId('making')).toHaveCount(0, { timeout: 150_000 });
+  await expect(preview.getByTestId('draft-note')).toContainText('Quick draft');
 });

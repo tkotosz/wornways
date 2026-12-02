@@ -6,6 +6,13 @@
 
 /** Seconds of video kept ahead of playback: a piece is about 2 s, and the pace can change. */
 const MARGIN_S = 3;
+/**
+ * The share of the measured pace counted on at first: the pace changes along a video (a
+ * followed route costs more), so it starts later than the pace so far would allow…
+ */
+export const START_TRUST = 0.7;
+/** …and counts on this share less again each time playback caught up anyway. */
+export const TRUST_AFTER_WAIT = 0.8;
 
 export type Making = {
   /** Seconds of video made so far. */
