@@ -198,8 +198,9 @@ export function withPreset(
 
 /**
  * The adjustments put back as `preset` starts them: its playback, and the widgets, the layout
- * and its other settings (the totals card) its own again. The person's other choices stay: the
- * frame, the units, the map, the privacy trim, the watermark, the end pause and the end card.
+ * and its other settings (the totals card, and Year in review's pauses) its own again. The
+ * person's other choices stay: the frame, the units, the map, the privacy trim, the watermark,
+ * the end card, and the pauses a preset does not set.
  */
 export function resetToPreset(
   adjustments: Adjustments,
@@ -310,6 +311,9 @@ const HINTS: Record<string, string> = {
   'totals-card':
     'After the replay, a few seconds of totals: activities, kilometers, hours moving and ' +
     'meters climbed. On for Recap.',
+  'totals-pause':
+    'How long the finished totals stay on screen, before the end card. Added to the ' +
+    'video’s length.',
 };
 
 /** Steps of the number sliders. */
@@ -317,6 +321,7 @@ const STEPS: Record<string, number> = {
   duration: 1,
   overlap: 10,
   'end-pause': 0.5,
+  'totals-pause': 0.5,
   'trim-radius': 50,
   'camera-zoom': 10,
 };
@@ -346,7 +351,7 @@ const PANELS: Record<Panel, string[]> = {
   units: ['units'],
   watermark: ['watermark'],
   pause: ['end-pause'],
-  totals: ['totals-card'],
+  totals: ['totals-card', 'totals-pause'],
   'end-card': ['end-card'],
 };
 

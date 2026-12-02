@@ -41,6 +41,7 @@ describe('parseSettings', () => {
       fps: 30,
       widgets: null,
       totalsCard: false,
+      totalsPause: 0,
       totalsWidgets: null,
       units: 'metric',
       layout: 'classic',
@@ -81,6 +82,16 @@ describe('parseSettings', () => {
     expect(() => parseSettings({ 'end-pause': '11' })).toThrow('from 0 to 10');
     expect(() => parseSettings({ 'end-pause': '-1' })).toThrow('from 0 to 10');
     expect(() => parseSettings({ 'end-pause': 'long' })).toThrow('from 0 to 10');
+    expect(parseSettings({ 'totals-pause': '1.5' }).totalsPause).toBe(1.5);
+    expect(() => parseSettings({ 'totals-pause': '11' })).toThrow('from 0 to 10');
+  });
+
+  it('pauses a second on the finished map and on the totals with Year in review', () => {
+    const year = parseSettings({ preset: 'year-review' });
+    expect(year.endPause).toBe(1);
+    expect(year.totalsPause).toBe(1);
+    expect(parseSettings({ preset: 'year-review', 'totals-pause': '3' }).totalsPause).toBe(3);
+    expect(parseSettings({ preset: 'recap' }).totalsPause).toBe(0);
   });
 
   it('reads a period as whole days, months or years in local time', () => {

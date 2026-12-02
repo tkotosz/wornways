@@ -190,6 +190,8 @@ export type RenderOptions = {
    * before the end card. Default false.
    */
   totalsCard?: boolean;
+  /** Seconds the finished totals card stays on screen after it plays. Default 0. */
+  totalsPause?: number;
   /** What the totals card shows; default `startingTotalsWidgets` (see totals-card.ts). */
   totalsWidgets?: Widget[];
   /** Lay out the totals card's widgets but leave them off it, as `hideWidgets` does. */
@@ -470,7 +472,9 @@ export function createRenderer(
   const replayFrames = Math.round(timeline.duration * fps);
   const pauseFrames = Math.round((options.endPause ?? 0) * fps);
   // The totals card is for several activities only.
-  const totalsFrames = options.totalsCard ? totalsCardFrames(fps) : 0;
+  const totalsFrames = options.totalsCard
+    ? totalsCardFrames(fps) + Math.round((options.totalsPause ?? 0) * fps)
+    : 0;
   const frameCount =
     replayFrames + pauseFrames + totalsFrames + (options.endCard ? endCardFrames(fps) : 0);
   if (camera && camera.zoom.length < replayFrames)
