@@ -328,4 +328,19 @@ test.describe('the editor on a phone', () => {
     await expect(activitiesPopup(page)).toBeHidden();
     await expectSection(page, 'Overlay');
   });
+
+  test('keeps the strip to chips with the home camera: its pacing note is left out', async ({
+    page,
+    context,
+  }) => {
+    page.setDefaultTimeout(15_000);
+    await offlineMap(context);
+    await openDemo(page, 'Year in review');
+    await openSection(page, 'Playback');
+    const camera = page.getByRole('button', { name: 'Camera: Home, follows trips' });
+    await expect(camera).toBeVisible();
+    await expect(page.getByTestId('home-pacing')).toBeHidden();
+    // The chips stay one line of name over value, not stretched by a paragraph beside them.
+    expect((await camera.boundingBox())!.height).toBeLessThan(80);
+  });
 });

@@ -225,7 +225,8 @@ button.link {
 
 /* Phones, in the editor: the same rows as one strip of chips under the picture, which
    scrolls sideways: a chip each, its name small over its value. A chip opens its setting; a
-   switch turns in place. The group titles are left out. */
+   switch turns in place. The group titles and notes are left out: the strip holds chips
+   only, and the camera's own explanation already says what the home camera does. */
 .setting-strip {
   display: flex;
   gap: 0.5rem;
@@ -242,7 +243,8 @@ button.link {
   display: contents;
 }
 
-.setting-strip .setting-rows-title {
+.setting-strip .setting-rows-title,
+.setting-strip .home-note {
   display: none;
 }
 
