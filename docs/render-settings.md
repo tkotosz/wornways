@@ -172,7 +172,9 @@ faster). Before each step the camera moves to where it starts, and the drawing w
 a short hop quickly, a far jump up to 2.5 s with a zoom out on the way (moves take at most
 35% of the video). Activities shorter than 15% of home's frame width, and virtual ones (their
 positions lie in a game's world), never move the camera: they are drawn with the step before,
-wherever they are. The headline is the month (or the week or day, for a short selection)
+wherever they are. After a followed activity, the ones that start in sight of where it ends
+(within half the frame) are drawn once it is, one after another, while the camera stays; the
+others are drawn along with it. The headline is the month (or the week or day, for a short selection)
 throughout, followed activities too. The video ends on home. The grouping, time share, group pace and overlap settings do not apply with it; the web app hides them while it is on and says so in their place.
 
 Camera zoom scales how close a moving camera gets: at 200% the follow camera is twice as
