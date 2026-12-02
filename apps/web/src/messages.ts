@@ -43,6 +43,8 @@ export type Request =
       to: number | null;
       activityChanged: boolean;
     }
+  /** Whether Strava's activities in this period differ from the list held; nothing changes. */
+  | { type: 'strava-check'; id: number; from: number; to: number }
   | { type: 'strava-prepare'; id: number; ids: string[] }
   | { type: 'strava-prioritize'; id: number; ids: string[] }
   | { type: 'strava-end'; id: number; disconnect: boolean }
@@ -118,6 +120,7 @@ export type Reply =
   | { type: 'planned'; id: number; plan: PlanReport }
   | { type: 'strava-started' | 'strava-ended' | 'strava-closed' | 'strava-kept'; id: number }
   | { type: 'strava-listed'; id: number; activities: ActivitySummary[] }
+  | { type: 'strava-checked'; id: number; changed: boolean }
   | { type: 'strava-prepared'; id: number; unavailable: string[] }
   | { type: 'strava-prioritized'; id: number }
   | { type: 'downloaded'; id: number; activities: ActivitySummary[] }

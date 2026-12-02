@@ -23,6 +23,8 @@ async function fakeStrava(
     pendingTrack?: Promise<void>;
     capacityReached?: boolean;
     otherActivities?: boolean;
+    /** How many tries at the update connection fail before one connects. */
+    refusedConnections?: number;
   } = {},
 ) {
   let relay: WebSocketRoute | undefined;
@@ -43,9 +45,15 @@ async function fakeStrava(
   const directApiRequests: string[] = [];
   const disconnects: boolean[] = [];
 
-  await page.context().routeWebSocket('**/api/strava/events', (socket) => {
-    relay = socket;
+  let refused = 0;
+  await page.context().routeWebSocket('**/api/strava/events', async (socket) => {
     connections++;
+    if (refused < (options.refusedConnections ?? 0)) {
+      refused++;
+      await socket.close({ code: 1011 });
+      return;
+    }
+    relay = socket;
   });
 
   await page.route('**/api/strava/oauth', async (route) => {
@@ -189,6 +197,7 @@ async function fakeStrava(
     relay: () => relay,
     exchanges: () => exchanges,
     connections: () => connections,
+    refused: () => refused,
     periods,
     tracks,
     calories,
@@ -560,6 +569,61 @@ test('reuses the selected track after a reload and socket interruption', async (
   await useActivities(page);
   await expectSection(page, 'Frame');
   expect(mock.tracks.filter((id) => id === rideId)).toHaveLength(1);
+});
+
+test('stays in the editor when the update connection drops and nothing changed meanwhile', async ({
+  page,
+}) => {
+  const mock = await fakeStrava(page);
+  await page.goto('/');
+  await connect(page);
+  await page.getByRole('button', { name: 'Last year', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Strava test ride' }).check();
+  await useActivities(page);
+  await expectSection(page, 'Frame');
+
+  // A phone drops the connection of a page in the background; back, it connects again and
+  // asks Strava for the period's list once, which has not changed.
+  const connections = mock.connections();
+  const lists = mock.periods.length;
+  await mock.relay()!.close({ code: 1001 });
+  await expect.poll(() => mock.connections()).toBeGreaterThan(connections);
+  await expect.poll(() => mock.periods.length).toBe(lists + 1);
+  await expectSection(page, 'Frame');
+  await expect(activitiesPopup(page)).toBeHidden();
+  await expect(page.getByTestId('preview').getByRole('img')).toBeVisible();
+});
+
+test('chooses the activities again when one changed while the update connection was down', async ({
+  page,
+}) => {
+  const mock = await fakeStrava(page);
+  await page.goto('/');
+  await connect(page);
+  await page.getByRole('button', { name: 'Last year', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Strava test ride' }).check();
+  await useActivities(page);
+  await expectSection(page, 'Frame');
+
+  // The ride is deleted on Strava while the connection is down: it leaves the list.
+  mock.removeRide();
+  await mock.relay()!.close({ code: 1001 });
+  await expect(activitiesPopup(page)).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Strava test ride' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Strava indoor ride' })).toBeVisible();
+});
+
+test('tries the update connection again a few times before saying it could not', async ({
+  page,
+}) => {
+  const mock = await fakeStrava(page, { refusedConnections: 2 });
+  await page.goto('/');
+  await connect(page);
+  // The first two tries fail, as when the network is not back yet; the third connects.
+  await expect.poll(() => mock.refused()).toBe(2);
+  await page.getByRole('button', { name: 'Last year', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Strava test ride' })).toBeVisible();
+  await expect(page.getByText('Could not open the Strava update connection')).toHaveCount(0);
 });
 
 test('validates cached activities on reload and removes deleted tracks', async ({ page }) => {

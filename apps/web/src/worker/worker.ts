@@ -117,6 +117,12 @@ async function answer(request: Exclude<Request, { type: 'cancel' }>, signal: Abo
       );
       return reply({ type: 'strava-listed', id, activities });
     }
+    case 'strava-check': {
+      if (!session)
+        throw new StravaExpired('No Strava session is open to check activities. Connect again.');
+      const changed = await session.changed(request.from, request.to, signal);
+      return reply({ type: 'strava-checked', id, changed });
+    }
     case 'strava-prepare': {
       if (!session)
         throw new StravaExpired('No Strava session is open to load tracks. Connect again.');
