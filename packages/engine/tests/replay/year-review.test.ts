@@ -201,6 +201,28 @@ describe('yearReviewCamera', () => {
     expect(usual.following).toBeCloseTo(usual.home, 3);
     expect(zooms(2).home).toBeCloseTo(usual.home * 2, 1);
   });
+
+  it('draws a short ride where a followed one ends after it, and holds there meanwhile', () => {
+    const away = tour(day(7, 4));
+    // That evening, a short ride up there; and one far away, out of sight.
+    const evening = loop(47.9, 19.2, 3, new Date(2026, 6, 4, 18));
+    const far = loop(46.0, 14.5, 2, new Date(2026, 6, 4, 19));
+    const tracks = byDate([...homeYear(), away, evening, far]);
+    const plan = yearReviewPlan(tracks, 60, 1080, 1920);
+    const step = plan.steps.find((s) => s.kind === 'follow')!;
+    expect(step.tracks).toEqual([away, evening, far].map((t) => tracks.indexOf(t)));
+    const windows = plan.timeline.windows!;
+    const [followed, after, along] = step.tracks.map((k) => windows[k]);
+    // The short ride in sight once the followed one is drawn; the far one along with it.
+    expect(after.start).toBeCloseTo(followed.start + followed.duration);
+    expect(along.start).toBeCloseTo(followed.start);
+
+    // The camera stays where the followed ride ends until the short ride is drawn.
+    const camera = yearReviewCamera(tracks, plan, fitView(tracks, 1080, 1920), fps);
+    const ended = centre(camera, Math.round((followed.start + followed.duration) * fps));
+    const drawn = centre(camera, Math.round((after.start + after.duration) * fps) - 1);
+    expect(Math.hypot(drawn.x - ended.x, drawn.y - ended.y)).toBeLessThan(1);
+  });
 });
 
 describe('the year-review preset', () => {

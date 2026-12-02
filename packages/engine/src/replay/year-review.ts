@@ -27,7 +27,7 @@ const HOME_TRIM = 0.02;
 const HOME_MARGIN = 1.15;
 /**
  * An activity shorter than this share of home's frame width never moves the camera: it is
- * drawn with the step before, wherever it is.
+ * drawn with the step before, wherever it is (after a followed one, not along with it).
  */
 const FOLLOW_MIN_WIDTHS = 0.15;
 /** An activity starting at home this share of whose points lie outside its frame is followed. */
@@ -40,6 +40,11 @@ const FOLLOW_MAX_WIDTHS_PER_S = 1.5;
 const FOLLOW_MIN_S = 0.4;
 /** A month at home gets at least this long. */
 const BATCH_MIN_S = 0.5;
+/**
+ * Seconds at least for a short activity away drawn after a followed one, in its step (see
+ * `yearSteps`): long enough to see it drawn.
+ */
+const AFTER_MIN_S = 0.4;
 /** A move between steps: at least this long, and longer the farther it goes. */
 const MOVE_MIN_S = 0.3;
 const MOVE_PER_WIDTH_S = 0.15;
@@ -264,7 +269,7 @@ export function yearSteps(
     const stays =
       !!home && !!ends && inBox(home, ends[0]) && outsideShare(track, home) < LEAVES_SHARE;
     // A short or virtual one away is not worth a move: drawn with the step before (or, first
-    // of all, with home), wherever it is.
+    // of all, with home), wherever it is; after a followed one, once that one is drawn.
     if (!stays && (isVirtual(track) || metres < followMinM)) {
       if (steps.length) steps[steps.length - 1].tracks.push(k);
       else steps.push({ kind: 'home', tracks: [k] });
@@ -409,7 +414,22 @@ export function yearReviewPlan(
   const pace = Math.max(FOLLOW_WIDTHS_PER_S * frameM, followM / Math.max(1e-6, forFollowing));
   const followS = (k: number) => Math.max(FOLLOW_MIN_S, lengths[k] / pace);
   const followWider = Math.max(1, pace / frameM / FOLLOW_MAX_WIDTHS_PER_S);
-  const followTotal = followed.reduce((sum, s) => sum + followS(s.tracks[0]), 0);
+  // A followed step's short activities away that start in sight of where it ends (within half
+  // the frame) are drawn one after another once it is, at the same pace, while the camera stays
+  // there. The others, out of sight, are drawn along with it, as they are not worth waiting
+  // for: elsewhere, or virtual, in a game's world.
+  const afterS = (k: number) => Math.max(AFTER_MIN_S, lengths[k] / pace);
+  const after = (step: YearStep) => {
+    const end = shapeOf(tracks[step.tracks[0]]).ends?.[1];
+    return step.tracks.slice(1).filter((k) => {
+      const start = shapeOf(tracks[k]).ends?.[0];
+      if (!end || !start || isVirtual(tracks[k])) return false;
+      return Math.hypot(start.x - end.x, start.y - end.y) <= (frameW * followWider) / 2;
+    });
+  };
+  const followStepS = (step: YearStep) =>
+    followS(step.tracks[0]) + after(step).reduce((sum, k) => sum + afterS(k), 0);
+  const followTotal = followed.reduce((sum, s) => sum + followStepS(s), 0);
   const forMonths = Math.max(months.length * BATCH_MIN_S, build - moving - followTotal);
   const shares = months.map((s) =>
     Math.sqrt(
@@ -432,7 +452,7 @@ export function yearReviewPlan(
   // With very much to show, the shortest steps and moves can still add up to more than the
   // time there is: then all of them shrink alike, so the video ends on time.
   const stepLengths = steps.map((step) =>
-    step.kind === 'follow' ? followS(step.tracks[0]) : raised[months.indexOf(step)] * fit,
+    step.kind === 'follow' ? followStepS(step) : raised[months.indexOf(step)] * fit,
   );
   const needed = stepLengths.reduce((a, b) => a + b, 0) + moving;
   const shrink = needed > build ? build / needed : 1;
@@ -445,6 +465,14 @@ export function yearReviewPlan(
     cursor += moves[i];
     const length = stepLengths[i] * shrink;
     for (const k of step.tracks) windows[k] = { start: cursor, duration: length };
+    if (step.kind === 'follow') {
+      let start = cursor;
+      for (const k of [step.tracks[0], ...after(step)]) {
+        const seconds = (k === step.tracks[0] ? followS(k) : afterS(k)) * shrink;
+        windows[k] = { start, duration: seconds };
+        start += seconds;
+      }
+    }
     starts.push(cursor);
     cursor += length;
   });
@@ -623,7 +651,15 @@ export function yearReviewCamera(
       last = { x: sx[n - 1], y: sy[n - 1] };
       lastZoom = followZoom;
     }
-    previousEnd = f1;
+    // Where the step ends: held while its short activities away are drawn after the followed one.
+    const ends = step.tracks.map((k) => Math.round((windows[k].start + windows[k].duration) * fps));
+    const stepEnd = Math.max(f1, ...ends);
+    for (let f = f1; f < Math.min(frames, stepEnd); f++) {
+      cx[f] = last.x;
+      cy[f] = last.y;
+      lz[f] = lastZoom;
+    }
+    previousEnd = stepEnd;
   }
   // The end: back home, then hold.
   // Home again at least half a second before the end, however short the time left.
