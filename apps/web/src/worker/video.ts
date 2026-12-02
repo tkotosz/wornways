@@ -41,6 +41,7 @@ import {
 import type { Progress, VideoReport } from '../messages.ts';
 import { loadFont } from './font.ts';
 import { previewSize } from './poster.ts';
+import { SHARE_TARGET_BYTES } from '../share-limit.ts';
 import { cacheStorageTileCache } from './tile-cache.ts';
 
 /** Bits per second for a 1080x1920 video at 30 frames per second; other sizes scale with it. */
@@ -120,11 +121,17 @@ export async function makeVideo(
 
   const { width, height } = draft ? previewSize(settings, draft.longSide) : settings;
   const { fps } = settings;
-  const bitrate = draft
+  const fullBitrate = draft
     ? Math.round(DRAFT_BITRATE * ((width * height) / (270 * 480)))
     : Math.round(FULL_HD_BITRATE * ((width * height) / (1080 * 1920)) * (fps / 30));
-  const quality = new Quality({ bitrate });
-  if (!(await canEncodeVideo('avc', { width, height, quality, frameRate: fps })))
+  if (
+    !(await canEncodeVideo('avc', {
+      width,
+      height,
+      quality: new Quality({ bitrate: fullBitrate }),
+      frameRate: fps,
+    }))
+  )
     throw new VideoProblem(`This browser cannot make an H.264 video of ${width}x${height}.`);
 
   onProgress({ stage: 'map' });
@@ -139,6 +146,10 @@ export async function makeVideo(
   if (signal.aborted) throw new Canceled();
 
   const { renderer } = replay;
+  const seconds = renderer.frameCount / fps;
+  const quality = new Quality({
+    bitrate: draft ? fullBitrate : shareableBitrate(fullBitrate, seconds),
+  });
   // Streamed: the pieces are kept, to put the whole file together at the end, and handed on.
   const pieces: { data: Uint8Array; position: number }[] = [];
   const output = onStream
@@ -177,7 +188,7 @@ export async function makeVideo(
           kind: 'type',
           mime: await output.getMimeType(),
           fps,
-          seconds: renderer.frameCount / fps,
+          seconds,
         });
       if (f % 15 === 0) onProgress({ stage: 'drawing', done: f + 1, total: frames });
     }
@@ -194,13 +205,21 @@ export async function makeVideo(
     report: {
       fileName: videoFileName(tracks, settings),
       activities: tracks.length,
-      seconds: renderer.frameCount / fps,
+      seconds,
       width,
       height,
       fps,
       mapError: replay.map?.error ?? null,
     },
   };
+}
+
+/**
+ * The bitrate for a video of these seconds: the full one, or less for a long video, so that
+ * its file stays small enough to share (share-limit.ts).
+ */
+export function shareableBitrate(fullBitrate: number, seconds: number): number {
+  return Math.min(fullBitrate, Math.floor((SHARE_TARGET_BYTES * 8) / seconds));
 }
 
 /** A fragmented MP4, from the pieces written, repackaged as a regular one (not encoded again). */

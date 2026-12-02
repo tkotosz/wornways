@@ -18,6 +18,7 @@ import AppPopup from '../components/AppPopup.vue';
 import { Canceled, type EngineClient } from '../engine-client.ts';
 import type { MadeVideo } from '../made-video.ts';
 import type { PlanReport, Progress } from '../messages.ts';
+import { SHARE_LIMIT_BYTES } from '../share-limit.ts';
 import MakingOverlay from '../components/MakingOverlay.vue';
 import { useWatchEarly } from '../use-watch-early.ts';
 
@@ -142,11 +143,16 @@ function stop(): void {
   emit('close');
 }
 
-/** Whether this browser can hand the video to other apps (the system's share sheet). */
-const canShare = computed(() => {
+/** Whether this browser can hand video files to other apps (the system's share sheet). */
+const browserShares = computed(() => {
   const file = result.value?.file;
   return !!file && 'canShare' in navigator && navigator.canShare({ files: [file] });
 });
+/** A video made small enough to share can still come out too large (share-limit.ts). */
+const tooLargeToShare = computed(
+  () => browserShares.value && result.value!.file.size > SHARE_LIMIT_BYTES,
+);
+const canShare = computed(() => browserShares.value && !tooLargeToShare.value);
 
 async function share(): Promise<void> {
   error.value = '';
@@ -264,6 +270,9 @@ onBeforeUnmount(() => {
     </div>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="tooLargeToShare" class="muted" data-testid="too-large-to-share">
+      This video is too large to share from here. Download it, then share it from your gallery.
+    </p>
     <!-- The video has no sound: the apps people post to let them pick a song there. -->
     <p v-if="result" class="music muted" data-testid="music-note">
       Tip: add music when you post it to Instagram or TikTok.
