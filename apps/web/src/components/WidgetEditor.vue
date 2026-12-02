@@ -26,13 +26,14 @@ import {
   valueLines,
   arrangeInLayout,
   layoutSlots,
+  totalsValueWidth,
   type ChartKind,
   type LayoutName,
   type Metric,
   type MetricValue,
   type Widget,
 } from '@wornways/engine';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { widgetLabel } from '../adjust.ts';
 import StatIcon from './StatIcon.vue';
 
@@ -167,6 +168,68 @@ function snapTo(
   return best;
 }
 const layer = ref<HTMLElement | null>(null);
+
+/**
+ * On the totals card, how much smaller each value's number and words are drawn than their
+ * size, by widget: the card draws a value no wider than its column (`totalsValueWidth`),
+ * its number and its words each made smaller to fit. 1 where they fit.
+ */
+const fits = ref<Map<number, { value: number; words: number }>>(new Map());
+
+/** The width of an element's letters and icon, not of the box they sit in. */
+function contentWidth(element: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return range.getBoundingClientRect().width;
+}
+
+/**
+ * Measures each value on the card as it shows and sets how much smaller it is drawn to fit
+ * its column. A value's width without fitting is the width shown divided by its fit now.
+ */
+function fitCard(): void {
+  const surface = layer.value;
+  if (!props.card || !surface) return;
+  const frame = surface.getBoundingClientRect().width;
+  if (frame === 0) return;
+  const numbers = props.widgets.filter(
+    (widget) =>
+      widget.kind === 'metric' && widget.metric !== 'date' && props.values.has(widget.metric),
+  ).length;
+  const next = new Map<number, { value: number; words: number }>();
+  for (const element of surface.querySelectorAll<HTMLElement>('[data-widget]')) {
+    const index = Number(element.dataset.widget);
+    const widget = shown.value[index];
+    if (widget?.kind !== 'metric') continue;
+    const room = (totalsValueWidth(widget, numbers, props.size) / 100) * frame;
+    const now = fits.value.get(index) ?? { value: 1, words: 1 };
+    const fit = (parts: HTMLElement[], current: number) => {
+      const widest = Math.max(0, ...parts.map((part) => contentWidth(part) / current));
+      return widest > room ? room / widest : 1;
+    };
+    next.set(index, {
+      value: fit([...element.querySelectorAll<HTMLElement>('.value')], now.value),
+      words: fit([...element.querySelectorAll<HTMLElement>('.words:not(.beside)')], now.words),
+    });
+  }
+  const same =
+    next.size === fits.value.size &&
+    [...next].every(([index, fit]) => {
+      const was = fits.value.get(index);
+      return (
+        was && Math.abs(was.value - fit.value) < 0.001 && Math.abs(was.words - fit.words) < 0.001
+      );
+    });
+  if (!same) fits.value = next;
+}
+watch([shown, () => props.values, () => props.size, () => props.card, () => props.title], fitCard, {
+  flush: 'post',
+});
+// Again once the page's font is in: the letters' widths change with it.
+onMounted(() => {
+  fitCard();
+  void document.fonts?.ready.then(fitCard);
+});
 
 const round = (n: number) => Math.round(n * 10) / 10;
 const sizeIn = (size: number) =>
@@ -684,6 +747,10 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
         v-else-if="widget.kind === 'metric'"
         class="metric"
         :class="{ dates: widget.metric === 'date' }"
+        :style="{
+          '--fit': fits.get(index)?.value ?? 1,
+          '--fit-words': fits.get(index)?.words ?? 1,
+        }"
       >
         <span v-if="besideOf(widget)" class="value">
           <StatIcon v-if="widget.icon" :icon="iconOf(widget.metric)" />
@@ -853,7 +920,8 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
 
 /* On the totals card, its sizes (a value's number smaller for the dates), with no shadow: a
    text over a short orange rule, a value's number over its words in orange. The lines are
-   set so each sits where the card draws it, from the top of the widget's box. */
+   set so each sits where the card draws it, from the top of the widget's box. A number or
+   words wider than the value's column are made smaller to fit (`--fit`, `--fit-words`). */
 .card .text,
 .card .metric {
   text-shadow: none;
@@ -883,7 +951,7 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
 
 .card .metric .value {
   color: rgba(255, 255, 255, 0.96);
-  font-size: calc(var(--unit) * var(--number) * var(--size) * 1cqw);
+  font-size: calc(var(--unit) * var(--number) * var(--size) * var(--fit, 1) * 1cqw);
   font-weight: 700;
   line-height: 1.27;
 }
@@ -891,7 +959,7 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
 .card .metric .words {
   margin-top: calc(var(--unit) * (22 - 0.27 * var(--number)) * var(--size) * 1cqw);
   color: rgba(255, 176, 102, 0.9);
-  font-size: calc(var(--unit) * 30 * var(--size) * 1cqw);
+  font-size: calc(var(--unit) * 30 * var(--size) * var(--fit-words, 1) * 1cqw);
   font-weight: 500;
   line-height: 1.27;
 }
@@ -906,6 +974,8 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
 .card .metric .words.beside {
   display: inline;
   margin: 0;
+  /* On the number's line, made smaller with it. */
+  font-size: calc(var(--unit) * 30 * var(--size) * var(--fit, 1) * 1cqw);
 }
 
 /* The widget's name on a tab above its outline, when picked. */

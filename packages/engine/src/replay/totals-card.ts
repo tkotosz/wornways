@@ -164,6 +164,22 @@ const RULE = { below: 34, height: 5, width: 64 } as const;
 const DESCENT = 0.27;
 
 /**
+ * How wide a value may be on the card, in percent of the frame's width: a column's, of as
+ * many columns as the `numbers` (the values other than the dates) would fill; the dates
+ * nearly the frame's. Its number and its words are drawn smaller when wider than that.
+ */
+export function totalsValueWidth(
+  widget: Widget,
+  numbers: number,
+  frame: { width: number; height: number },
+): number {
+  const perRow = frame.width > frame.height * 1.3 ? Math.min(4, Math.max(1, numbers)) : 2;
+  const column = Math.min(40, 86 / perRow);
+  const dates = widget.kind === 'metric' && widget.metric === 'date';
+  return Math.min(96, (dates ? 86 : column * 0.92) * (widget.size / 100));
+}
+
+/**
  * A widget's height on the card, in pixels at `unit` (pixels per 1080th of the shorter side):
  * a text down to the bottom of its rule; a value its number's line, and the line of its words
  * when they are above or under it.
@@ -482,10 +498,7 @@ export function drawTotalsCard(
     if (measured > width)
       ctx.font = `${weight} ${Math.floor((size * width) / measured)}px ${fontFamily}`;
   };
-  // As wide as a value may be: a column's, of as many columns as the values would fill.
   const numbers = shown.filter(({ entry }) => entry && entry.field !== 'date').length;
-  const perRow = W > H * 1.3 ? Math.min(4, Math.max(1, numbers)) : 2;
-  const columnWidth = Math.min(W * 0.4, (W * 0.86) / perRow);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -515,7 +528,7 @@ export function drawTotalsCard(
     const dates = entry.field === 'date';
     const size = (dates ? SIZES.dates : SIZES.value) * unit * scale;
     const labelSize = SIZES.label * unit * scale;
-    const width = Math.min(W * 0.96, (dates ? W * 0.86 : columnWidth * 0.92) * scale);
+    const width = (totalsValueWidth(widget, numbers, { width: W, height: H }) / 100) * W;
     const shownPart = smoothstep(
       progress(t, TIMING.values.at + order * TIMING.values.stagger, TIMING.values.length),
     );
