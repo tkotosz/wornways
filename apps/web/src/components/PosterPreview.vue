@@ -41,7 +41,6 @@ import { Canceled, type EngineClient } from '../engine-client.ts';
 import type { Poster, PosterScene, Progress } from '../messages.ts';
 import { DRAFT_LONG_SIDE, previewLongSide } from '../preview-size.ts';
 import { useWatchEarly } from '../use-watch-early.ts';
-import MakingOverlay from './MakingOverlay.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -130,7 +129,7 @@ const drafting = ref<{ progress: Progress; cancel: () => void } | null>(null);
  */
 const streamVideo = ref<HTMLVideoElement | null>(null);
 const early = useWatchEarly(streamVideo);
-const { stream, watching, streamable, madeShare, shownWait, caughtUp, ready } = early;
+const { stream, watching, streamable, ready } = early;
 // Play asked to watch it: it plays by itself once the rest will be made in time.
 watch(ready, (canStart) => {
   if (canStart) early.startWatching();
@@ -293,7 +292,7 @@ onBeforeUnmount(() => {
         </div>
         <div ref="box" class="frame" :style="{ aspectRatio: aspect }">
           <!-- The draft as it is made: in place from the start (its stream opens once it has a
-               source), shown once it plays. -->
+               source), shown once it plays. Its player's bar shows how much is made. -->
           <video
             v-if="stream && streamable"
             v-show="showsStream"
@@ -308,11 +307,6 @@ onBeforeUnmount(() => {
             disableremoteplayback
             @error="stream.broken.value = true"
             @waiting="early.onWaiting"
-          />
-          <MakingOverlay
-            v-if="showsStream && drafting"
-            :share="madeShare"
-            :waiting="caughtUp !== null ? shownWait : null"
           />
           <video
             v-if="draftUrl && !showsStream"

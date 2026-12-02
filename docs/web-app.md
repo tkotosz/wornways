@@ -163,7 +163,7 @@ Choosing again in the same visit remembers the new choice as before.
    can play through from there. Once complete, the video is repackaged into a regular MP4 (not
    encoded again), the file Download and Share give; one already playing plays on. Anything
    about playing it failing falls back to the progress. The editor's quick draft plays while it is made the same way, by itself once it can (Play
-   already asked to watch it), without Watch now (not for the ending, which starts near the end
+   already asked to watch it), without Watch now, and with no bar or badge over it: the player's bar shows what is made (not for the ending, which starts near the end
    of the replay).
 
 **The editor.** How the video plays and looks, in sections, with a section bar in the order

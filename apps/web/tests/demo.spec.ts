@@ -234,16 +234,30 @@ test('plays the quick draft in the editor while the rest of it is made', async (
   await page.getByRole('button', { name: 'Play preview' }).click();
   const preview = page.getByTestId('preview');
   // Play asked to watch it: it starts by itself once the rest will be made in time.
-  await expect(preview.getByTestId('making')).toBeVisible({ timeout: 150_000 });
-  await expect(preview.getByRole('button', { name: 'Watch now' })).toHaveCount(0);
+  const stream = preview.getByTestId('preview-stream');
   await expect
-    .poll(() =>
-      preview
-        .getByTestId('preview-stream')
-        .evaluate((video) => (video as unknown as { currentTime: number }).currentTime),
+    .poll(
+      () => stream.evaluate((video) => (video as unknown as { currentTime: number }).currentTime),
+      { timeout: 150_000 },
     )
     .toBeGreaterThan(0);
-  // Done, it plays on; the draft is kept for the next Play.
-  await expect(preview.getByTestId('making')).toHaveCount(0, { timeout: 150_000 });
+  await expect(preview.getByRole('button', { name: 'Watch now' })).toHaveCount(0);
+  // The player's bar shows how much is made: nothing over the picture says it.
+  await expect(preview.getByTestId('making')).toHaveCount(0);
   await expect(preview.getByTestId('draft-note')).toContainText('Quick draft');
+  // Done, it plays on, all of it there to play.
+  await expect
+    .poll(
+      () =>
+        stream.evaluate((element) => {
+          const video = element as unknown as {
+            duration: number;
+            buffered: { length: number; end: (i: number) => number };
+          };
+          const { buffered } = video;
+          return buffered.length > 0 && buffered.end(buffered.length - 1) >= video.duration - 0.5;
+        }),
+      { timeout: 150_000 },
+    )
+    .toBe(true);
 });
