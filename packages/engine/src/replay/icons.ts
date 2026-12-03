@@ -1,7 +1,7 @@
 // The icons a value can show in front of it, one for each kind of value: a stopwatch for
 // times, a clock for clock times, a road for distances, a gauge for speeds, mountains for
 // elevation, a heart, a bolt for power, a crank for cadence, a thermometer, a flame for
-// calories, a flag for the activities and a calendar for days and dates.
+// calories, a flag for the activities and their names and a calendar for days and dates.
 //
 // Each is drawn on a 24 by 24 grid as a few parts, a path filled or stroked (2 wide, with
 // round ends), written as SVG path data that uses only absolute M, L, C and Z, so the page
@@ -135,7 +135,7 @@ export function iconOf(metric: Metric): IconName {
   if (metric.includes('cadence')) return 'crank';
   if (metric.includes('temperature')) return 'thermometer';
   if (metric.includes('calories')) return 'flame';
-  if (metric === 'count') return 'flag';
+  if (metric === 'count' || metric === 'activity') return 'flag';
   return 'calendar';
 }
 

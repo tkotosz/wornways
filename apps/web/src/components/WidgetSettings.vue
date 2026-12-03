@@ -5,7 +5,9 @@
 // picked), its icon on or off, a chart's color, and removing it from the picture. With `only`, just one of
 // them, as the strip's chips open them.
 import {
+  ALIGNED_METRICS,
   CHART_COLORS,
+  TEXT_ALIGNS,
   WIDGET_SIZE,
   chartColors,
   defaultChartColor,
@@ -22,6 +24,7 @@ import {
 } from '@wornways/engine';
 import { computed, reactive } from 'vue';
 import {
+  ALIGN_NAMES,
   COLOR_NAMES,
   FORMAT_NAMES,
   LABEL_MODE_NAMES,
@@ -128,6 +131,10 @@ function commit(part: { label: string; set: (value: number) => void }): void {
   if (value !== undefined) part.set(value);
 }
 const shows = (part: WidgetPart) => !props.only || props.only === part;
+/** Whether the value takes an alignment in its widget: one whose text changes length. */
+const aligned = computed(
+  () => props.widget.kind === 'metric' && ALIGNED_METRICS.includes(props.widget.metric),
+);
 </script>
 
 <template>
@@ -166,6 +173,22 @@ const shows = (part: WidgetPart) => !props.only || props.only === part;
         >
           <span>{{ LABEL_MODE_NAMES[m.mode] }}</span>
           <span class="example">{{ m.example }}</span>
+        </button>
+      </div>
+    </div>
+    <div v-if="shows('align') && widget.kind === 'metric' && aligned" class="field">
+      <span id="widget-align" class="label" :class="{ 'visually-hidden': only }">Align</span>
+      <div class="modes" role="radiogroup" aria-labelledby="widget-align">
+        <button
+          v-for="a in TEXT_ALIGNS"
+          :key="a"
+          type="button"
+          class="mode"
+          role="radio"
+          :aria-checked="(widget.align ?? 'center') === a"
+          @click="set({ align: a === 'center' ? undefined : a })"
+        >
+          <span>{{ ALIGN_NAMES[a] }}</span>
         </button>
       </div>
     </div>

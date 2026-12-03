@@ -18,6 +18,8 @@ import {
   LAYOUT_NAMES,
   METRICS,
   TOTALS_FIELDS,
+  WIDGET_SIZE,
+  parseSettings,
   parseWidgets,
   widgetsText,
   type ChartKind,
@@ -217,11 +219,38 @@ function freeSpot(widget: Widget): Widget {
   return { ...widget, ...best };
 }
 
+/**
+ * A value whose text changes length (an activity's name), added: in the middle across, at the
+ * largest size, up to its own, at which its longest text fits across 86% of the frame, as the
+ * video draws it (Inter, 600, 52 pixels for a frame 1080 on its shorter side). Any other
+ * widget as it is.
+ */
+function fitAcross(widget: Widget): Widget {
+  const widest = widget.kind === 'metric' ? values.value.get(widget.metric)?.widest : undefined;
+  const measure = document.createElement('canvas').getContext('2d');
+  if (!widest || !measure) return widget;
+  let frame: { width: number; height: number };
+  try {
+    frame = parseSettings({ size: props.settings['size'] });
+  } catch {
+    return widget;
+  }
+  measure.font = `600 ${(52 * Math.min(frame.width, frame.height)) / 1080}px Inter, sans-serif`;
+  const width = measure.measureText(widest).width;
+  if (width <= 0) return widget;
+  const size = Math.floor(((0.86 * frame.width) / width) * 100);
+  return {
+    ...widget,
+    x: 50,
+    size: Math.max(WIDGET_SIZE.min, Math.min(widget.size, size)),
+  };
+}
+
 /** Adds a widget, picked, and gives its place in the list. */
 function addWidget(widget: Widget): number {
   // Its place now: the list read back would still be the one before, until the change is in.
   const index = widgets.value.length;
-  setWidgets([...widgets.value, freeSpot(widget)]);
+  setWidgets([...widgets.value, fitAcross(freeSpot(widget))]);
   selectedWidget.value = index;
   sheet.value = null;
   return index;

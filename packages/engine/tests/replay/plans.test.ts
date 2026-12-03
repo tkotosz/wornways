@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { automaticTitle, planReplay, videoFileName } from '../../src/replay/plans.ts';
 import { parseSettings } from '../../src/replay/settings.ts';
+import { drawsOneAtATime } from '../../src/replay/timeline.ts';
 import { STRIDE, type Track } from '../../src/track/types.ts';
 
 /**
@@ -204,6 +205,30 @@ describe('planReplay', () => {
       expect(plan.timeline.duration).toBe(15);
       expect(plan.groups).toBeUndefined();
     }
+  });
+});
+
+describe('drawsOneAtATime', () => {
+  // A trip: two rides on the second day, one on each of the others.
+  const trip = [
+    activity(2026, 8, 1, 'Day one', 60),
+    activity(2026, 8, 2, 'Morning', 40),
+    { ...activity(2026, 8, 2, 'Afternoon', 40), startTime: new Date(2026, 7, 2, 16).getTime() },
+    activity(2026, 8, 3, 'Day three', 60),
+  ];
+  const oneAtATime = (input: Record<string, string>) =>
+    drawsOneAtATime(planReplay(trip, parseSettings({ 'end-card': false, ...input })).timeline);
+
+  it('holds for a multiday trip that follows each activity in turn, and one at a time', () => {
+    expect(oneAtATime({ preset: 'multiday-trip' })).toBe(true);
+    expect(oneAtATime({ group: 'activity' })).toBe(true);
+  });
+
+  it('fails where activities are drawn together or overlap', () => {
+    // A day's rides finishing together, with the zoom camera; overlapping; a race.
+    expect(oneAtATime({ preset: 'multiday-trip', camera: 'zoom' })).toBe(false);
+    expect(oneAtATime({ group: 'activity', overlap: '40' })).toBe(false);
+    expect(oneAtATime({ preset: 'all-at-once' })).toBe(false);
   });
 });
 

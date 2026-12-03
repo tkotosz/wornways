@@ -20,6 +20,18 @@ export type Timeline = {
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
+/**
+ * Whether the timeline draws its tracks one at a time: no two drawing windows overlap. A race
+ * draws them all at once.
+ */
+export function drawsOneAtATime(timeline: Timeline): boolean {
+  if (!timeline.windows) return false;
+  const windows = [...timeline.windows].sort((a, b) => a.start - b.start);
+  return windows.every(
+    (w, i) => i === 0 || w.start >= windows[i - 1]!.start + windows[i - 1]!.duration - 1e-6,
+  );
+}
+
 function fromWindows(windows: TimelineEntry[], duration: number): Timeline {
   return {
     mode: 'chronological',
