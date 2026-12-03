@@ -139,7 +139,7 @@ Choosing again in the same visit remembers the new choice as before.
    too: another preset than the one in use starts them again from the ones that suit its
    video, over the replay and on the totals card, as does a change to a single activity;
    the preset in use picked again, and "Keep my own playback", keep them. Under a preset,
-   "Reset to" the preset puts the video back as the preset starts it
+   "Reset look and playback to" the preset puts the video back as the preset starts it
    (its playback, the widgets, the layout and the totals card), the frame, units, map and
    ending kept; it asks once more, with Cancel, before it does.
 6. **Render.** Render makes the video at once: a stage in the video's shape with its

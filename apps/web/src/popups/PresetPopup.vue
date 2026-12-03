@@ -85,7 +85,7 @@ function pick(preset: PresetChoice): void {
     <!-- Under a preset: back to how it starts the video, asked once more. -->
     <section v-if="!custom" class="reset" aria-label="Reset">
       <button v-if="!confirming" type="button" class="secondary" @click="confirming = true">
-        Reset to {{ PRESET_LABELS[current] }}
+        Reset look and playback to {{ PRESET_LABELS[current] }}
       </button>
       <template v-else>
         <p class="muted">
