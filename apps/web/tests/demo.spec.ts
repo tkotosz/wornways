@@ -173,7 +173,7 @@ test('plays the demo as a recap, home step by step', async ({ page, context }) =
   page.setDefaultTimeout(15_000);
   await offlineMap(context);
   await openDemo(page, 'Recap');
-  await expect(page.getByRole('button', { name: 'Preset: Recap' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mode: Recap' })).toBeVisible();
   await openSection(page, 'Playback');
   // The demo is a few weeks: home plays finer than a month, and the tour is followed.
   await expect(page.getByTestId('pacing')).toHaveText(

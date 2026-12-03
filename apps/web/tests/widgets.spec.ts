@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { offlineMap } from './offline-map.ts';
-import { openDemo, openSection } from './popups.ts';
+import { openDemo, openMode, openSection } from './popups.ts';
 
 // A laptop's window: the preview fits under the top bar, so it is large enough to arrange on.
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -254,7 +254,7 @@ test('resets the video to its preset from the preset popup, asked once more', as
   await page.keyboard.press('Delete');
   await expect(page.locator('[data-widget]')).toHaveCount(count - 1);
 
-  await page.getByRole('button', { name: /^Preset: / }).click();
+  await openMode(page);
   const popup = page.getByRole('dialog', { name: 'How should it play?' });
   await popup.getByRole('button', { name: 'Reset to Recap' }).click();
   // Cancel leaves it; Reset puts it back.
@@ -263,6 +263,7 @@ test('resets the video to its preset from the preset popup, asked once more', as
   await expect(popup).toContainText('start over as Recap sets them');
   await popup.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(popup).toBeHidden();
+  await openSection(page, 'Overlay');
   await expect(page.locator('[data-widget]')).toHaveCount(count);
   await expect.poll(async () => (await outline(page, 1).boundingBox())!.y).toBeCloseTo(start.y, 0);
 });

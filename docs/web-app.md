@@ -20,37 +20,38 @@ a static site that can be installed to the home screen.
 
 The app is one screen, the editor, under a top bar. Everything set up around the video
 happens in popups over it: the source, connecting it, what it keeps on the device, the
-activities, the preset and the finished video. On the way in each popup leads to the next;
-after that the top bar opens any of them, at any time.
+activities, the mode (the preset) and the finished video. On the way in each popup leads to
+the next; after that the top bar opens any of them, at any time, and Playback's mode opens
+the presets.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ ☰  (Activities 25) (Files) (Preset)                             [Render] │
+│ ☰  (Source Files) (Activities 25)                               [Render] │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ (Frame) [Playback] (Map) (Overlay) (Ending)                              │
-│ ┌─────────────┐  PLAYBACK STYLE                                          │
-│ │             │  ┌────────────────┐ ┌────────────────┐ ┌──────────────┐  │
-│ │   preview   │  │ ═══        ✓   │ │ ≡              │ │ ≡            │  │
-│ │      ▶      │  │ Recap          │ │ All at once    │ │ Multiday trip│  │
-│ │             │  └────────────────┘ └────────────────┘ └──────────────┘  │
+│ [Playback] (Frame) (Map) (Overlay) (Ending)                              │
+│ ┌─────────────┐  ┌────────────────────────────────────────────────────┐  │
+│ │             │  │ ═══  Mode                                   Change │  │
+│ │   preview   │  │      Recap                                         │  │
+│ │      ▶      │  │      Your activities in date order: home framed…   │  │
+│ │             │  └────────────────────────────────────────────────────┘  │
 │ │             │  Video length ─────────●──────────────────  30 seconds   │
 │ └─────────────┘  ▶ YOUR REPLAY  30 seconds · Recap                       │
-│                  Fine-tune playback   Optional: grouping, pace and camera│
+│                  Fine-tune playback   Optional: camera, grouping and pace│
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
 **The top bar.** At the left, icons with a short caption under each, the same whatever is
-set (Menu, Source, Activities, Preset), so the bar keeps its width; each tells screen
-readers what it opens and what is set: the menu (☰); the source, with its own drawing
-("Source: Strava"), which opens its page (Stored on this device, below: the files, the
-demo's made-up activities, listed but not deleted, or a service's connection, which opens
-connecting again once it ended) with Switch source; the activities, with how many the video
-shows as a badge ("Activities: 25"); and the preset ("Preset: Recap"). At the right,
-Render, the main button. Before activities are chosen, the activities and preset icons and
-Render are disabled. On a wide screen the bar is as wide as the editor under it: the mark
-and the name first, then each caption beside its icon; the source's and the preset's names
-follow their captions, and the activities' count follows theirs. Up to 1000 px the name and
-those two names are left out, so the bar fits.
+set (Menu, Source, Activities), so the bar keeps its width; each tells screen readers what
+it opens and what is set: the menu (☰); the source, with its own drawing ("Source:
+Strava"), which opens its page (Stored on this device, below: the files, the demo's made-up
+activities, listed but not deleted, or a service's connection, which opens connecting again
+once it ended) with Switch source; and the activities, with how many the video shows as a
+badge ("Activities: 25"). At the right, Render, the main button. Before activities are
+chosen, the activities icon and Render are disabled. On a wide screen the bar is as wide as
+the editor under it: the mark and the name first, then each caption beside its icon; the
+source's name follows its caption, and the activities' count follows theirs. Up to 1000 px
+the name and the source's name are left out, so the bar fits. The mode is not in the bar: it
+is the first thing in the editor's Playback.
 
 **The menu** slides in from the left over the dimmed screen: the mark, the name and the
 version, then Install app (where offered, see Install), Report an issue (GitHub's new-issue page, with a
@@ -69,13 +70,12 @@ the browser's history, so the phone's back gesture closes them instead of leavin
 
 **The way in.** A first visit starts with the sources. Picking one leads on: Strava and Ride
 with GPS ask to connect when they are not connected; files ask for files while there are
-none; then the activities are chosen, and their button takes them to the editor. The
-preset is asked when the editor is set up for a new kind of selection: the source's first
-one, or a change between one activity and several, and only where there is more than one
-preset to pick (a single activity has one, Highlight, which it gets without asking). The
-kind is remembered for each source for the next visit (the demo starts fresh). Choosing
-more or fewer activities of the same kind goes straight back to editing. A forced preset
-popup closes only with a choice. The source is remembered for the next visit: files with
+none; then the activities are chosen, and their button takes them to the editor, which
+opens on Playback with the mode first: nothing is asked. Several activities play as Recap
+until another preset is picked, one activity as Highlight; each kind keeps the preset last
+picked for it. The kind is remembered for each source for the next visit (the demo starts
+fresh), so a change between one activity and several starts the widgets again from the ones
+that suit its preset, and the same kind keeps them. The source is remembered for the next visit: files with
 the choice made last time go straight to editing it; another source that is ready (files
 on the device, a service still connected, the demo) opens on its activities; one whose
 connection ended asks to connect again. A video downloaded or shared is done: the files'
@@ -131,15 +131,15 @@ Choosing again in the same visit remembers the new choice as before.
    filters change. Nothing can be deleted here. The footer's button ("Use 12 activities")
    takes them to the editor, once the tracks of a service are downloaded. Closed without
    it, the activities are as they were.
-5. **Preset.** "How should it play?": the presets these activities can take as cards (the
-   drawing, the name and its line), and "Keep my own playback" when the playback was set by
-   hand. Asked for a new kind of selection, none is picked; opened from the top bar, the one
-   in use is marked. It is the only place the preset is picked, and picking one starts the
+5. **Mode.** "How should it play?", opened from the mode in Playback: the presets these
+   activities can take as cards (the drawing, the name and its line), and "Keep my own
+   playback" when the playback was set by hand, the one in use marked. It closes like any
+   popup, without a choice. It is the only place the preset is picked, and picking one starts the
    playback over from it: what was fine-tuned goes. A preset sets the widgets
    too: another preset than the one in use starts them again from the ones that suit its
    video, over the replay and on the totals card, as does a change to a single activity;
-   the preset in use picked again, and "Keep my own playback", keep them. Opened from the
-   top bar under a preset, "Reset to" the preset puts the video back as the preset starts it
+   the preset in use picked again, and "Keep my own playback", keep them. Under a preset,
+   "Reset to" the preset puts the video back as the preset starts it
    (its playback, the widgets, the layout and the totals card), the frame, units, map and
    ending kept; it asks once more, with Cancel, before it does.
 6. **Render.** Render makes the video at once: a stage in the video's shape with its
@@ -166,8 +166,9 @@ Choosing again in the same visit remembers the new choice as before.
    already asked to watch it), without Watch now, and with no bar or badge over it: the player's bar shows what is made (not for the ending, which starts near the end
    of the replay).
 
-**The editor.** How the video plays and looks, in sections, with a section bar in the order
-things are decided; the bar shows where the person is, so the screen has no title of its
+**The editor.** How the video plays and looks, in sections, with a section bar: Playback
+first, as the editor opens on it each time activities are taken to it, then Frame, Map,
+Overlay and Ending; the bar shows where the person is, so the screen has no title of its
 own. The bar opens any section, in any order, since every setting has a default. The
 section open last is kept while the app is open, also while popups open and close. One
 live preview stays while the sections change (see Preview). On wide screens the editor is
@@ -188,19 +189,21 @@ with its name; the values to show as chips picked in order; the presets as their
 Done, Escape or a tap above the sheet closes it. The five sections along the bottom, with a
 drawing each. The editor's settings are remembered for the next visit.
 
+- **Playback:** how the routes play. First the mode, which names the preset in use ("Mode:
+  Recap"; on a phone the strip's first chip, on a wide screen a card with the preset's
+  drawing and line, and Change) and opens the presets (see Mode): Recap, picked at first,
+  All at once or Multiday trip for several activities; Highlight, a 15-second clip of the
+  activity, for a single one; each kind remembers its own choice. Then the video's length,
+  then a summary of the replay ("30 seconds · Recap" and a line telling what it plays, e.g.
+  "12 months (312 activities), 2.3 s each" or "a race of all 24 activities, each at its real
+  pace"), then **Fine-tune playback**, folded at first: the camera and its zoom, then
+  grouping, time share, group pace, overlap and drawing pace, built from the settings
+  table, starting from the preset's values. Changing one of the preset's values makes it
+  Custom ("Custom playback", and "Mode: Custom"); picking a preset again starts the
+  playback over from it.
 - **Frame:** the aspect ratio (Story, Square or Landscape, for where the video will be
-  posted, or a custom size) and the frame rate (24, 30 or 60 fps). It comes first
-  because the shape decides how everything else looks.
-- **Playback:** how the routes play, past the preset picked from the top bar (Recap,
-  picked at first, All at once or Multiday trip for several activities; Highlight, a
-  15-second clip of the activity, for a single one; each remembers its own choice): the
-  video's length, then a summary of the replay ("30 seconds · Recap" and a line telling
-  what it plays, e.g. "12 months (312 activities), 2.3 s each" or "a race of all 24
-  activities, each at its real pace"), then **Fine-tune playback**, folded at first:
-  grouping, time share, group pace, overlap, drawing pace and the camera, built from
-  the settings table, starting from the preset's values. Changing the length or one of
-  the preset's values makes it Custom ("Custom playback", and "Preset: Custom" in the top
-  bar); picking a preset again starts the playback over from it.
+  posted, or a custom size) and the frame rate (24, 30 or 60 fps). It is rarely changed, so
+  it comes after Playback; the shape decides how the widgets are laid out.
 - **Map:** the street map, and the replay privacy that hides each route's start and
   finish.
 - **Overlay:** what is drawn over the replay, as widgets arranged on the still the way

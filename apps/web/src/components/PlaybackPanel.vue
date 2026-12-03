@@ -1,12 +1,13 @@
 <script setup lang="ts">
-// How the routes play, past the preset (picked from the top bar, which also starts the
-// playback over from it): the video's length and Fine-tune playback change the preset's
-// values, which makes it Custom. A summary tells what will play.
+// How the routes play: first the mode (the preset, or Custom), which opens the presets to pick
+// from; then the video's length and Fine-tune playback, which change the preset's values (a
+// value the preset sets makes it Custom). A summary tells what will play.
 import { SETTINGS } from '@wornways/engine';
 import { computed, ref } from 'vue';
 import {
   PLAYBACK_PANELS,
   PRESET_LABELS,
+  PRESET_LINES,
   countOf,
   fineTuned,
   playbackAdjustments,
@@ -17,6 +18,7 @@ import {
 } from '../adjust.ts';
 import ExactNumber from './ExactNumber.vue';
 import PacingLine from './PacingLine.vue';
+import PresetDrawing from './PresetDrawing.vue';
 import SettingsGroups from './SettingsGroups.vue';
 import type { PlanReport } from '../messages.ts';
 
@@ -32,11 +34,15 @@ const props = defineProps<{
   only?: string;
 }>();
 const adjustments = defineModel<Adjustments>({ required: true });
-const emit = defineEmits<{ open: [name: string, label: string] }>();
+const emit = defineEmits<{ open: [name: string, label: string]; mode: [] }>();
 
 /** One activity gets its own presets; several get the others. */
 const count = computed(() => countOf(props.activities));
 const preset = computed(() => presetOf(adjustments.value, count.value));
+/** The mode's name: the preset's, or Custom for playback set by hand. */
+const modeName = computed(() =>
+  preset.value === 'custom' ? 'Custom' : PRESET_LABELS[preset.value],
+);
 
 /** The adjustments as changed below: a change to a value the preset sets makes it Custom. */
 const tuned = computed({
@@ -71,6 +77,16 @@ const fineTuneOpen = ref(false);
     <button
       type="button"
       class="setting-row"
+      :aria-label="`Mode: ${modeName}`"
+      aria-haspopup="dialog"
+      @click="emit('mode')"
+    >
+      <span>Mode</span>
+      <span class="value">{{ modeName }}</span>
+    </button>
+    <button
+      type="button"
+      class="setting-row"
       :aria-label="`Length: ${duration} s`"
       aria-haspopup="dialog"
       @click="emit('open', 'length', 'Length')"
@@ -97,6 +113,24 @@ const fineTuneOpen = ref(false);
   />
 
   <div v-else class="settings">
+    <!-- The mode first: what the video is; it opens the presets to pick from. -->
+    <button
+      v-if="!only"
+      type="button"
+      class="mode"
+      :aria-label="`Mode: ${modeName}`"
+      aria-haspopup="dialog"
+      @click="emit('mode')"
+    >
+      <PresetDrawing class="drawing" :preset="preset" />
+      <span class="text">
+        <span class="caption">Mode</span>
+        <strong>{{ modeName }}</strong>
+        <span class="muted small">{{ PRESET_LINES[preset] }}</span>
+      </span>
+      <span class="change" aria-hidden="true">Change</span>
+    </button>
+
     <div v-if="!only || only === 'length'" class="length">
       <div class="length-head">
         <div>
@@ -156,7 +190,7 @@ const fineTuneOpen = ref(false);
           <strong>Fine-tune playback</strong>
           <span class="muted small">
             {{
-              fineTuneOpen ? 'Hide the detailed settings' : 'Optional: grouping, pace and camera'
+              fineTuneOpen ? 'Hide the detailed settings' : 'Optional: camera, grouping and pace'
             }}
           </span>
         </span>
@@ -177,6 +211,52 @@ const fineTuneOpen = ref(false);
 <style scoped>
 .settings {
   min-width: 0;
+}
+
+/* The mode: its drawing, name and line, and a word that it changes. */
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  margin-bottom: 0.8rem;
+  padding: 0.9rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--panel);
+  text-align: left;
+  font: inherit;
+}
+
+.mode:hover,
+.mode:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.mode .drawing {
+  flex: none;
+  width: 3.2rem;
+}
+
+.mode .text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mode .caption {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.mode .change {
+  flex: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .small {

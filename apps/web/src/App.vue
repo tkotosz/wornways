@@ -8,11 +8,9 @@ import { SETTINGS, type SettingsInput } from '@wornways/engine';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { missingSupport } from './browser-support.ts';
 import {
-  PRESET_LABELS,
   adjustSettings,
   countOf,
   loadAdjustments,
-  presetOf,
   saveAdjustments,
   withoutWidgets,
   type ActivityCount,
@@ -34,7 +32,7 @@ import LoadingStatus from './components/LoadingStatus.vue';
 import TopBar from './components/TopBar.vue';
 import VideoEditor from './VideoEditor.vue';
 import type { EngineClient } from './engine-client.ts';
-import { afterSource, asksPreset, type Popup } from './flow.ts';
+import { afterSource, type Popup } from './flow.ts';
 import { install, installOffer, showsAppleInstallHelp } from './install.ts';
 import type { MadeVideo } from './made-video.ts';
 import type { ActivitySummary, MatchReport, PlanReport, Source } from './messages.ts';
@@ -94,12 +92,10 @@ const popup = ref<Popup | null>(null);
 const menuOpen = ref(false);
 /** A page opened from the menu, over everything. */
 const page = ref<'about' | 'install' | null>(null);
-/** The preset popup asked for a new selection, which closes only with a choice. */
-const presetForced = ref(false);
 /**
  * The kind of selection the editor is set up for: one activity or several; null until
  * activities are chosen. Remembered for each source for the next visit (the demo starts
- * fresh), so the preset is asked again only for a new kind of selection.
+ * fresh), so the widgets start again only on a change of kind.
  */
 const editedCount = ref<ActivityCount | null>(null);
 const KIND = (source: Source) => `wornways-kind-${source}`;
@@ -116,8 +112,7 @@ function rememberedKind(source: Source): ActivityCount | null {
 
 /**
  * A video downloaded or shared: that video is done, so the next visit starts over on the
- * activities (files on all of them, the preset asked again) instead of going straight back
- * to editing this choice. The look of the video stays. Choosing again in this visit
+ * activities (files on all of them) instead of going straight back to editing this choice. The look of the video stays. Choosing again in this visit
  * remembers the new choice as before.
  */
 function videoFinished(): void {
@@ -139,8 +134,8 @@ function rememberKind(source: Source, kind: ActivityCount): void {
 }
 /** Whether the activities were taken to the editor, with their tracks on this device. */
 const selected = ref(false);
-/** The editor's open section, kept while the app is open. */
-const section = ref<Section>('frame');
+/** The editor's open section, kept while the app is open; Playback after choosing activities. */
+const section = ref<Section>('playback');
 
 const demo = useDemo(props.engine);
 const {
@@ -340,9 +335,7 @@ const editing = computed(() => selected.value && chosenIds.value.length > 0);
 /** The editor shows, except while the activities it shows are being chosen again. */
 const showsEditor = computed(() => editing.value && popup.value !== 'activities');
 /** A popup closes once there is something to go back to, the preset only with a choice. */
-const popupClosable = computed(
-  () => editing.value && !(popup.value === 'preset' && presetForced.value),
-);
+const popupClosable = computed(() => editing.value);
 
 // What was set in the editor, kept for the next visit.
 const adjustments = computed({
@@ -399,12 +392,6 @@ watch(settings, () => {
 });
 watch([library, source], () => (video.value = null));
 
-/** The top bar: the preset in use. */
-const presetName = computed(() =>
-  editing.value
-    ? PRESET_LABELS[presetOf(adjustments.value, countOf(chosenIds.value.length))]
-    : null,
-);
 /** Whether the service in use is connected; one that is not opens connecting again. */
 const serviceConnected = computed(
   () =>
@@ -514,8 +501,8 @@ async function choose(id: Source): Promise<void> {
 }
 
 /**
- * The activities ticked go to the editor, once their tracks are on this device. The preset
- * is asked when the editor was not set up for this kind of selection yet.
+ * The activities ticked go to the editor, once their tracks are on this device, open on
+ * Playback, where the mode they play in is the first thing shown.
  */
 async function useActivities(): Promise<void> {
   if (remote.value) {
@@ -525,26 +512,23 @@ async function useActivities(): Promise<void> {
     if (popup.value !== 'activities' || ids !== chosenIds.value.join(',')) return;
   }
   const kind = countOf(chosenIds.value.length);
-  const ask = asksPreset(editedCount.value, kind);
-  // A change of kind without asking (to one activity, which has a single preset): its preset
-  // is taken as picked, and the widgets start again from the ones that suit it. The first
+  // A change of kind (one activity, several): its preset, the last one picked for that kind
+  // or else the first, and the widgets start again from the ones that suit it. The first
   // selection of a visit keeps the widgets arranged before.
-  if (!ask && editedCount.value !== null && editedCount.value !== kind)
+  if (editedCount.value !== null && editedCount.value !== kind)
     adjustments.value = withoutWidgets(adjustments.value);
   editedCount.value = kind;
   rememberKind(source.value, kind);
   selected.value = true;
-  presetForced.value = ask;
-  popup.value = ask ? 'preset' : null;
+  section.value = 'playback';
+  popup.value = null;
 }
 
 function presetChosen(): void {
-  presetForced.value = false;
   popup.value = null;
 }
 
 function openPreset(): void {
-  presetForced.value = false;
   popup.value = 'preset';
 }
 
@@ -611,12 +595,10 @@ onMounted(() => {
       <TopBar
         :source="chosen"
         :activities="editing ? chosenIds.length : null"
-        :preset="presetName"
         :can-render="editing"
         @menu="menuOpen = true"
         @activities="popup = 'activities'"
         @source="openStore(false)"
-        @preset="openPreset"
         @render="popup = 'render'"
       />
     </div>
@@ -635,6 +617,7 @@ onMounted(() => {
         :settings="settings"
         :activities="chosenIds.length"
         :plan="plan"
+        @mode="openPreset"
       />
       <LoadingStatus
         v-else-if="!loaded || (!popup && stravaBusy)"
