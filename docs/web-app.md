@@ -272,7 +272,7 @@ drawing each. The editor's settings are remembered for the next visit.
   go. With none picked, the settings at the right list the widgets, a row each that picks
   it, then the units and the watermark switch.
 - **Ending:** what comes after the replay: the end pause on the finished picture, the
-  totals card (for one activity or several; on for Recap) and the end card. When the
+  totals card (for one activity or several; on for Recap and Multiday trip) and the end card. When the
   video has the totals card, the picture is the finished card, drawn without its widgets,
   and the page draws them over it, as in Overlay: at first the usual totals, without the
   title (Add Text puts it back), at the card's sizes (a text over its short orange rule, a total's number over

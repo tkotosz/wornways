@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Widget } from '../../src/replay/widgets.ts';
 import {
   AUTOMATIC_TOTALS,
+  AUTOMATIC_TOTALS_DAYS,
   totalsEntries,
   totalsEntry,
   totalsValues,
@@ -47,6 +48,15 @@ describe('totalsEntries', () => {
   /** The entries as "value / label", for short expectations. */
   const shown = (fields: Parameters<typeof totalsEntries>[3], of = totals, f = 1) =>
     totalsEntries(of, f, rides, fields, 'metric').map((e) => `${e.value} / ${e.label}`);
+
+  it("shows a trip's days in place of its activities", () => {
+    expect(shown(AUTOMATIC_TOTALS_DAYS)).toEqual([
+      '6 / days',
+      '312 km / total distance',
+      '15 h / total moving time',
+      '4,210 m / total climb',
+    ]);
+  });
 
   it('shows the totals unless told otherwise, each named for what it is', () => {
     expect(totalsEntries(totals, 1, rides, AUTOMATIC_TOTALS, 'metric')).toEqual([
