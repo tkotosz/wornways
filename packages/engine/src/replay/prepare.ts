@@ -14,7 +14,7 @@ import {
 } from './camera.ts';
 import { followRouteCamera } from './follow.ts';
 import { isVirtual, homeCamera, homePlan } from './home-camera.ts';
-import { automaticTitle, planReplay, type ReplayPlan } from './plans.ts';
+import { automaticTitle, homeDuration, planReplay, type ReplayPlan } from './plans.ts';
 import { createRenderer, type CanvasFactory, type Renderer, type RenderOptions } from './render.ts';
 import type { RenderSettings } from './settings.ts';
 import { fitView } from './view.ts';
@@ -95,7 +95,7 @@ export async function prepareReplay(
     cameraMode === 'home'
       ? homePlan(
           tracks,
-          settings.duration,
+          homeDuration(tracks, settings),
           settings.width,
           settings.height,
           settings.cameraZoom / 100,

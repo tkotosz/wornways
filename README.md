@@ -21,12 +21,11 @@ Activity files you add stay there.
   range…), sports, activities that start or end near a place, and any activity ticked or
   unticked by hand.
 - **Plays them the way you like,** with presets:
+  - **Recap:** activities in date order, framed on home and drawn in batches, each ride
+    that leaves home followed in turn, ending on the whole map; from a week to a year.
   - **All at once:** every activity starts at the same moment and moves at its real pace,
     with a race clock.
-  - **Recap:** one after another, grouped by day, week or month when there are many.
   - **Multiday trip:** one day after another, a longer day getting more time.
-  - **Year in review:** a year in date order, framed on home a month at a time, each ride
-    that leaves home followed in turn.
   - **Highlight:** a 15-second clip with the camera following a single activity.
 
   Or fine-tune it: grouping, time share, how a group moves, overlap, drawing pace, the

@@ -169,16 +169,18 @@ test('starts on all of its activities, ready to use', async ({ page }) => {
   await expect(page.getByTestId('chosen-count')).toContainText('25 of 25');
 });
 
-test('plays the demo as a year in review, home step by step', async ({ page, context }) => {
+test('plays the demo as a recap, home step by step', async ({ page, context }) => {
   page.setDefaultTimeout(15_000);
   await offlineMap(context);
-  await openDemo(page, 'Year in review');
-  await expect(page.getByRole('button', { name: 'Preset: Year in review' })).toBeVisible();
+  await openDemo(page, 'Recap');
+  await expect(page.getByRole('button', { name: 'Preset: Recap' })).toBeVisible();
   await openSection(page, 'Playback');
-  // The demo is a few weeks, so home plays an activity at a time, not a month.
+  // The demo is a few weeks: home plays finer than a month, and the tour is followed.
   await expect(page.getByTestId('pacing')).toHaveText(
-    /^This video: your year in \d+ activities at home \(25 activities\)/,
+    /^This video: \d+ (weeks|days|activities) at home \(25 activities\), 1 activity away followed on their way\.$/,
   );
+  // Its length comes from the period: five weeks, a little over 30 s.
+  await expect(page.getByTestId('replay-summary')).toContainText(/^3[0-2] seconds · Recap/);
   await expect(page.getByTestId('preview').getByRole('img')).toBeVisible();
 
   // The home camera sets its own pacing: no grouping to set, a line saying so.

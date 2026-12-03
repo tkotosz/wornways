@@ -49,7 +49,12 @@ const tuned = computed({
 const DURATION = SETTINGS.find((s) => s.name === 'duration')!;
 const durationRange =
   DURATION.kind.type === 'number' ? DURATION.kind : { min: 5, max: 60, unit: 's' };
-const duration = computed(() => Number(valueOf(adjustments.value, DURATION, count.value)));
+/** The length: chosen from the period of the activities until one is set, else the one set. */
+const duration = computed(() =>
+  props.plan?.lengthFromPeriod
+    ? Math.round(props.plan.seconds)
+    : Number(valueOf(adjustments.value, DURATION, count.value)),
+);
 /** The length while its slider is dragged; the video changes when it is let go. */
 const durationShown = ref<number | null>(null);
 function setDuration(seconds: number): void {
@@ -100,7 +105,9 @@ const fineTuneOpen = ref(false);
             {{
               count === 'one'
                 ? settingHint('duration', 'one')
-                : 'How long the routes play, not counting the end card.'
+                : plan?.lengthFromPeriod
+                  ? 'How long the routes play, not counting the end card: 30 s up to a month of activities, 60 s from half a year, until you set it.'
+                  : 'How long the routes play, not counting the end card.'
             }}
           </p>
         </div>

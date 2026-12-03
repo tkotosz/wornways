@@ -1,7 +1,9 @@
-// The year in review, in date order, with a calm camera at one zoom all along:
+// The home camera: activities in date order, from a week to a year or more, with a calm
+// camera at one zoom all along:
 //
 // - Home, where most of the distance starts, is framed; activities that stay in its frame are
-//   drawn a month at a time.
+//   drawn together a month at a time (a week at the most for a selection of a month or less,
+//   finer when there is time for it).
 // - Every other activity (one that leaves home's frame, or starts outside it) is followed on
 //   its own, at the same zoom, the map scrolling under it at a steady pace (a little wider
 //   only when there is so much to follow that the pace would race). Short ones, and virtual
@@ -79,6 +81,19 @@ type Point = { x: number; y: number };
 export type HomeGrouping = 'month' | 'week' | 'day' | 'activity';
 /** The groupings home tries, the finest first. */
 const HOME_GROUPINGS: readonly HomeGrouping[] = ['activity', 'day', 'week', 'month'];
+
+/**
+ * A selection whose activities start within this many days is short: home is drawn a week at
+ * a time at the most, and a followed activity's headline is its day.
+ */
+const SHORT_SELECTION_DAYS = 31;
+
+/** Midnight, local time, of the day `ms` falls in. */
+function startOfDay(ms: number): number {
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
 
 /** Monday of the week `ms` falls in, at midnight, local time. */
 function mondayOf(ms: number): Date {
@@ -402,11 +417,18 @@ export function homePlan(
     : 0;
   const homeTime = Math.max(build * 0.2, build - movesEstimate - followEstimate);
   const homeTracks = byMonth.flatMap((s) => (s.kind === 'home' ? s.tracks : []));
+  // A short selection is never drawn a month at a time: a week is the coarsest, so the
+  // headline can tell the weeks apart.
+  const short =
+    tracks.length > 0 &&
+    tracks[tracks.length - 1].startTime - tracks[0].startTime <= SHORT_SELECTION_DAYS * 86_400_000;
+  const coarsest: HomeGrouping = short ? 'week' : 'month';
+  const groupings = HOME_GROUPINGS.slice(0, HOME_GROUPINGS.indexOf(coarsest) + 1);
   const grouping =
-    HOME_GROUPINGS.find((g) => {
+    groupings.find((g) => {
       const groups = new Set(homeTracks.map((k) => groupKey(tracks[k].startTime, k, g))).size;
       return groups > 0 && homeTime / groups >= HOME_GROUP_MIN_S;
-    }) ?? 'month';
+    }) ?? coarsest;
   const steps =
     grouping === 'month' ? byMonth : homeSteps(tracks, shown, FOLLOW_MIN_WIDTHS * frameM, grouping);
 
@@ -522,15 +544,22 @@ export function homePlan(
     label: (t, format: DateFormat) => {
       let i = 0;
       while (i + 1 < steps.length && starts[i + 1] - moves[i + 1] <= t) i++;
-      // The headline keeps home's unit throughout, followed activities too: the month a
-      // trip is in, not its days.
+      // The headline keeps home's unit throughout, followed activities too (the month a trip
+      // is in, not its days), except in a short selection, where a followed activity shows
+      // its own day.
       const first = tracks[steps[i].tracks[0]].startTime;
       if (grouping === 'day' || grouping === 'activity') return dayText(first, format);
+      if (short && steps[i].kind === 'follow') return dayText(first, format);
       if (grouping === 'month') return monthText(first, format);
+      // A week, cut to the days of the selection at its ends.
       const monday = mondayOf(first);
       const sunday = new Date(monday);
       sunday.setDate(sunday.getDate() + 6);
-      return dateSpan(monday.getTime(), sunday.getTime(), format);
+      return dateSpan(
+        Math.max(monday.getTime(), startOfDay(tracks[0].startTime)),
+        Math.min(sunday.getTime(), startOfDay(tracks[tracks.length - 1].startTime)),
+        format,
+      );
     },
   };
   return {

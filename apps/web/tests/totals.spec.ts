@@ -15,14 +15,14 @@ test('turns the totals card on for Recap, and leaves the switch to the person', 
 }) => {
   page.setDefaultTimeout(15_000);
   await offlineMap(context);
-  await openDemo(page);
+  await openDemo(page, 'All at once');
 
   const totals = page.getByTestId('group-totals').getByRole('switch', { name: 'Totals card' });
   /** Goes to Ending, where the switch is, and back to Playback. */
   const toEnding = () => openSection(page, 'Ending');
   const toPlayback = () => openSection(page, 'Playback');
 
-  // All at once, the first preset: off.
+  // All at once: off.
   await toEnding();
   await expect(totals).not.toBeChecked();
 
@@ -31,10 +31,14 @@ test('turns the totals card on for Recap, and leaves the switch to the person', 
   await expect(totals).toBeChecked();
   await expect(totals).toBeChecked();
 
-  // A change of length makes it Custom, which starts from Recap's values: still on.
+  // A length set keeps Recap, which leaves the length to the period: still on.
   await toPlayback();
   await page.getByRole('spinbutton', { name: 'Exact video length in seconds' }).fill('20');
   await page.getByRole('spinbutton', { name: 'Exact video length in seconds' }).press('Enter');
+  await expect(page.getByTestId('replay-summary')).toHaveText('20 seconds · Recap');
+  // Another camera makes it Custom, which starts from Recap's values: still on.
+  await page.getByRole('button', { name: /Fine-tune playback/ }).click();
+  await page.getByTestId('group-camera').getByRole('button', { name: 'Zooms out' }).click();
   await expect(page.getByTestId('replay-summary')).toContainText('Custom playback');
   await toEnding();
   await expect(totals).toBeChecked();
@@ -152,13 +156,13 @@ test('offers the totals card for a single activity too, off until switched on', 
     .toBe(1);
 });
 
-test('pauses a second on the map and on the totals with Year in review, the totals pause with the card', async ({
+test('pauses a second on the map and on the totals with Recap, the totals pause with the card', async ({
   page,
   context,
 }) => {
   page.setDefaultTimeout(15_000);
   await offlineMap(context);
-  await openDemo(page, 'Year in review');
+  await openDemo(page, 'Recap');
   await openSection(page, 'Ending');
   const endPause = page.getByRole('slider', { name: 'End pause' });
   const totalsPause = page

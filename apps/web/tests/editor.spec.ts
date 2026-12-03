@@ -43,8 +43,8 @@ test('asks for the preset for a new kind of selection, and keeps it for more or 
   // them but a choice.
   const chooser = presetPopup(page);
   await expect(chooser.getByRole('button', { name: /^(All at once|Recap|Multiday)/ })).toHaveText([
-    /^All at once/,
     /^Recap/,
+    /^All at once/,
     /^Multiday trip/,
   ]);
   await expect(chooser.getByRole('button', { name: 'Close' })).toHaveCount(0);
@@ -75,7 +75,7 @@ test('asks for the preset for a new kind of selection, and keeps it for more or 
   await openActivities(page);
   await all(page);
   await useActivities(page);
-  await chooseStyle(page, 'Recap');
+  await chooseStyle(page, 'All at once');
   await page.getByRole('button', { name: /Fine-tune playback/ }).click();
   await page.getByTestId('group-timing').getByRole('button', { name: 'Day', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Preset: Custom' })).toBeVisible();
@@ -180,7 +180,7 @@ test.describe('the editor on a phone', () => {
   }) => {
     page.setDefaultTimeout(15_000);
     await offlineMap(context);
-    await openDemo(page);
+    await openDemo(page, 'All at once');
 
     const preview = page.getByTestId('preview').getByRole('img');
     const sections = page.getByRole('navigation', { name: 'Sections' });
@@ -335,7 +335,7 @@ test.describe('the editor on a phone', () => {
   }) => {
     page.setDefaultTimeout(15_000);
     await offlineMap(context);
-    await openDemo(page, 'Year in review');
+    await openDemo(page, 'Recap');
     await openSection(page, 'Playback');
     const camera = page.getByRole('button', { name: 'Camera: Home, follows trips' });
     await expect(camera).toBeVisible();
@@ -350,7 +350,7 @@ test.describe('the editor on a phone', () => {
   }) => {
     page.setDefaultTimeout(15_000);
     await offlineMap(context);
-    await openDemo(page, 'Year in review');
+    await openDemo(page, 'Recap');
     await openSection(page, 'Ending');
     // In feet the climb is wide: "50,601 ft", wider than its column at its size.
     await page.getByRole('button', { name: 'Units: Metric' }).click();

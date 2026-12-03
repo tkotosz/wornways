@@ -191,8 +191,8 @@ drawing each. The editor's settings are remembered for the next visit.
 - **Frame:** the aspect ratio (Story, Square or Landscape, for where the video will be
   posted, or a custom size) and the frame rate (24, 30 or 60 fps). It comes first
   because the shape decides how everything else looks.
-- **Playback:** how the routes play, past the preset picked from the top bar (All at
-  once, picked at first, Recap, Multiday trip or Year in review for several activities; Highlight, a
+- **Playback:** how the routes play, past the preset picked from the top bar (Recap,
+  picked at first, All at once or Multiday trip for several activities; Highlight, a
   15-second clip of the activity, for a single one; each remembers its own choice): the
   video's length, then a summary of the replay ("30 seconds · Recap" and a line telling
   what it plays, e.g. "12 months (312 activities), 2.3 s each" or "a race of all 24

@@ -33,7 +33,7 @@ describe('adjustSettings', () => {
     expect(
       adjustSettings({ widgets: 'distance@20,88', 'totals-widgets': 'text@50,40' }, 'several'),
     ).toEqual({
-      preset: 'all-at-once',
+      preset: 'recap',
       widgets: 'distance@20,88',
       'totals-widgets': 'text@50,40',
     });
@@ -45,12 +45,12 @@ describe('adjustSettings', () => {
         { title: '', 'title-position': 'bottom-right', 'metrics-size': '120' },
         'several',
       ),
-    ).toEqual({ preset: 'all-at-once' });
+    ).toEqual({ preset: 'recap' });
   });
 
   it('leaves out settings chosen elsewhere', () => {
     expect(adjustSettings({ sport: 'ride', radius: '500' }, 'several')).toEqual({
-      preset: 'all-at-once',
+      preset: 'recap',
     });
   });
 });
@@ -105,7 +105,9 @@ describe('the settings offered', () => {
   });
 
   it('leaves out a mode remembered from an earlier version of the app', () => {
-    expect(adjustSettings({ mode: 'all-at-once', camera: 'fixed' }, 'several')).toEqual({
+    expect(
+      adjustSettings({ preset: 'all-at-once', mode: 'all-at-once', camera: 'fixed' }, 'several'),
+    ).toEqual({
       preset: 'all-at-once',
       camera: 'fixed',
     });
@@ -113,9 +115,9 @@ describe('the settings offered', () => {
 });
 
 describe('presets', () => {
-  it('starts with the first preset, All at once, and passes it on with the settings', () => {
-    expect(presetOf({}, 'several')).toBe('all-at-once');
-    expect(adjustSettings({}, 'several')).toEqual({ preset: 'all-at-once' });
+  it('starts with the first preset, Recap, and passes it on with the settings', () => {
+    expect(presetOf({}, 'several')).toBe('recap');
+    expect(adjustSettings({}, 'several')).toEqual({ preset: 'recap' });
     expect(adjustSettings({ preset: 'all-at-once', camera: 'fixed' }, 'several')).toEqual({
       preset: 'all-at-once',
       camera: 'fixed',
@@ -128,12 +130,7 @@ describe('presets', () => {
 
   it('offers Highlight for one activity, the others for several', () => {
     expect(presetChoices('one')).toEqual(['highlight']);
-    expect(presetChoices('several')).toEqual([
-      'all-at-once',
-      'recap',
-      'multiday-trip',
-      'year-review',
-    ]);
+    expect(presetChoices('several')).toEqual(['recap', 'all-at-once', 'multiday-trip']);
     expect(presetOf({}, 'one')).toBe('highlight');
     // Each remembers its own: Recap for several does not change the one for one activity.
     const both = { preset: 'all-at-once', 'preset-one': 'custom' };
@@ -162,7 +159,10 @@ describe('presets', () => {
 
   it('starts the widgets again from the ones that suit another preset', () => {
     const arranged = { widgets: 'count@50,70', 'totals-widgets': 'distance@50,40', map: false };
-    expect(withPreset(arranged, 'recap', 'several')).toEqual({ preset: 'recap', map: false });
+    expect(withPreset(arranged, 'all-at-once', 'several')).toEqual({
+      preset: 'all-at-once',
+      map: false,
+    });
     // The preset in use, picked again, and the playback kept as set keep them.
     const recap = { ...arranged, preset: 'recap' };
     expect(withPreset(recap, 'recap', 'several')).toEqual(recap);
@@ -178,18 +178,21 @@ describe('presets', () => {
       layout: 'classic-pair',
     });
     expect(adjustSettings(single, 'several')).toEqual({
-      preset: 'all-at-once',
+      preset: 'recap',
       layout: 'classic-pair',
     });
+    // Several, as All at once, made Custom.
+    const allAtOnce = withPreset(single, 'all-at-once', 'several');
     const several = fineTuned(
-      single,
-      { ...playbackAdjustments(single, 'several'), duration: '22.5', camera: 'zoom' },
+      allAtOnce,
+      { ...playbackAdjustments(allAtOnce, 'several'), duration: '22.5', camera: 'zoom' },
       'several',
     );
+    // All at once, picked, starts its own layout; Custom starts from it, for one activity too.
     expect(adjustSettings(several, 'one')).toEqual({
       duration: '15',
       camera: 'fixed',
-      layout: 'classic-pair',
+      layout: 'hero-pair',
     });
     expect(adjustSettings(several, 'several')).toMatchObject({ duration: '22.5', camera: 'zoom' });
     // A preset picked starts that size's playback over, with nothing fine-tuned.
@@ -206,25 +209,23 @@ describe('presets', () => {
   it('turns Custom when Fine-tune changes a value the preset sets, and only then', () => {
     const recap = { preset: 'recap', duration: '20' };
     const effective = playbackAdjustments(recap, 'several');
+    expect(effective).toEqual({ duration: '20', camera: 'home' });
 
-    expect(fineTuned(recap, { ...effective, group: 'week' }, 'several')).toEqual({
+    expect(fineTuned(recap, { ...effective, camera: 'zoom' }, 'several')).toEqual({
       preset: 'custom',
-      group: 'week',
-      share: 'even',
-      'group-pace': 'fit',
-      duration: '30',
-      // Custom starts from all of Recap's values, its totals card and layout too.
+      camera: 'zoom',
+      duration: '20',
+      // Custom starts from all of Recap's values, its pauses, totals card and layout too.
+      'end-pause': '1',
       'totals-card': true,
-      layout: 'classic',
-    });
-    expect(fineTuned(recap, { ...effective, camera: 'fixed' }, 'several')).toEqual({
-      ...recap,
-      camera: 'fixed',
+      'totals-pause': '1',
+      layout: 'hero',
     });
     expect(fineTuned(recap, effective, 'several')).toEqual(recap);
-    expect(fineTuned(recap, { ...effective, duration: '20' }, 'several')).toMatchObject({
-      preset: 'custom',
-      duration: '20',
+    // Recap leaves the length to the period: a length set keeps the preset.
+    expect(fineTuned(recap, { ...effective, duration: '45' }, 'several')).toEqual({
+      preset: 'recap',
+      duration: '45',
     });
   });
 
@@ -239,12 +240,12 @@ describe('presets', () => {
     expect(valueOf(off, totals, 'several')).toBe(false);
     expect(adjustSettings(off, 'several')).toEqual({ preset: 'recap', 'totals-card': false });
     const effective = playbackAdjustments(off, 'several');
-    expect(fineTuned(off, { ...effective, duration: '20' }, 'several')).toMatchObject({
+    expect(fineTuned(off, { ...effective, camera: 'zoom' }, 'several')).toMatchObject({
       preset: 'custom',
       'totals-card': false,
     });
     // Switched on for another preset.
-    expect(adjustSettings({ 'totals-card': true }, 'several')).toEqual({
+    expect(adjustSettings({ preset: 'all-at-once', 'totals-card': true }, 'several')).toEqual({
       preset: 'all-at-once',
       'totals-card': true,
     });
@@ -262,11 +263,11 @@ describe('presets', () => {
       size: '1080x1080',
       'end-pause': '2',
     };
+    // Recap sets the end pause too.
     expect(resetToPreset(tuned, 'recap', 'several')).toEqual({
       preset: 'recap',
       units: 'imperial',
       size: '1080x1080',
-      'end-pause': '2',
     });
     // From Custom, to the preset picked.
     expect(resetToPreset({ ...tuned, preset: 'custom' }, 'all-at-once', 'several')).toEqual({

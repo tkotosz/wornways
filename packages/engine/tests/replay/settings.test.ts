@@ -25,6 +25,7 @@ describe('parseSettings', () => {
       startNear: null,
       endNear: null,
       duration: 30,
+      durationSet: false,
       group: 'auto',
       share: 'even',
       groupPace: 'fit',
@@ -53,7 +54,9 @@ describe('parseSettings', () => {
 
   it('makes a 30 s video unless told otherwise', () => {
     expect(parseSettings({}).duration).toBe(30);
+    expect(parseSettings({}).durationSet).toBe(false);
     expect(parseSettings({ duration: '45' }).duration).toBe(45);
+    expect(parseSettings({ duration: '45' }).durationSet).toBe(true);
   });
 
   it('reads the totals card widgets: text and totals, without the elevation chart', () => {
@@ -86,12 +89,12 @@ describe('parseSettings', () => {
     expect(() => parseSettings({ 'totals-pause': '11' })).toThrow('from 0 to 10');
   });
 
-  it('pauses a second on the finished map and on the totals with Year in review', () => {
-    const year = parseSettings({ preset: 'year-review' });
-    expect(year.endPause).toBe(1);
-    expect(year.totalsPause).toBe(1);
-    expect(parseSettings({ preset: 'year-review', 'totals-pause': '3' }).totalsPause).toBe(3);
-    expect(parseSettings({ preset: 'recap' }).totalsPause).toBe(0);
+  it('pauses a second on the finished map and on the totals with Recap', () => {
+    const recap = parseSettings({ preset: 'recap' });
+    expect(recap.endPause).toBe(1);
+    expect(recap.totalsPause).toBe(1);
+    expect(parseSettings({ preset: 'recap', 'totals-pause': '3' }).totalsPause).toBe(3);
+    expect(parseSettings({ preset: 'all-at-once' }).totalsPause).toBe(0);
   });
 
   it('reads a period as whole days, months or years in local time', () => {
@@ -212,12 +215,18 @@ describe('parseSettings', () => {
       camera: 'follow',
     });
     expect(parseSettings({ preset: 'highlight', camera: 'fixed' }).camera).toBe('fixed');
-    // Recap also turns the totals card on; a switch given with it wins.
+    // Recap plays with the home camera, its length left to the period, and turns the totals
+    // card on; a switch given with it wins.
+    expect(parseSettings({ preset: 'recap' })).toMatchObject({
+      camera: 'home',
+      durationSet: false,
+      layout: 'hero',
+    });
     expect(parseSettings({ preset: 'recap' }).totalsCard).toBe(true);
     expect(parseSettings({ preset: 'recap', 'totals-card': false }).totalsCard).toBe(false);
     expect(parseSettings({ preset: 'all-at-once' }).totalsCard).toBe(false);
     expect(errorOf({ preset: 'race' })).toBe(
-      'preset: expects all-at-once or recap or multiday-trip or year-review or highlight, got "race"',
+      'preset: expects recap or all-at-once or multiday-trip or highlight, got "race"',
     );
   });
 

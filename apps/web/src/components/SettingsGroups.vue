@@ -139,8 +139,8 @@ function valueText(setting: SettingDefinition): string {
         </template>
       </template>
       <p v-if="g.group === 'timing' && homeCamera" class="home-note" data-testid="home-pacing">
-        The Home camera sets its own pacing: home a month at a time, and each ride that leaves it
-        followed in turn.
+        The Home camera sets its own pacing: home in batches, and each ride that leaves it followed
+        in turn.
       </p>
     </template>
   </div>
@@ -222,7 +222,7 @@ function valueText(setting: SettingDefinition): string {
           class="home-note"
           data-testid="home-pacing"
         >
-          The Home camera sets its own pacing: home a month at a time, and each ride that leaves it
+          The Home camera sets its own pacing: home in batches, and each ride that leaves it
           followed in turn.
         </p>
       </div>

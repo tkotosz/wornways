@@ -250,12 +250,56 @@ describe('homeCamera', () => {
   });
 });
 
-describe('the year-review preset', () => {
-  it('plans with the home camera and tells what it plays', () => {
+describe('the recap preset', () => {
+  it('plans a year with the home camera and tells what it plays', () => {
     const tracks = byDate([...homeYear(), tour(day(6, 6))]);
-    const plan = planReplay(tracks, parseSettings({ preset: 'year-review' }));
+    const plan = planReplay(tracks, parseSettings({ preset: 'recap' }));
     expect(plan.camera).toBe('home');
     expect(plan.timeline.duration).toBe(60);
-    expect(plan.year).toEqual({ homeSteps: expect.any(Number), unit: 'month', followed: 1 });
+    expect(plan.lengthFromPeriod).toBe(true);
+    expect(plan.home).toEqual({ homeSteps: expect.any(Number), unit: 'month', followed: 1 });
+  });
+
+  it('takes its length from the period, unless a length is set', () => {
+    const lengthOf = (first: number, last: number, input = {}) => {
+      const tracks = homeYear().filter((t) => {
+        const month = new Date(t.startTime).getMonth() + 1;
+        return month >= first && month <= last;
+      });
+      return planReplay(tracks, parseSettings({ preset: 'recap', ...input })).timeline.duration;
+    };
+    // A month (2 to 26 July), three months (2 May to 26 July: 85 days), half a year or more.
+    expect(lengthOf(7, 7)).toBe(30);
+    expect(lengthOf(5, 7)).toBe(Math.round(30 + (30 * (85 - 31)) / (182 - 31)));
+    expect(lengthOf(1, 7)).toBe(60);
+    expect(lengthOf(1, 12)).toBe(60);
+    // Set, it is exact, also for a month.
+    expect(lengthOf(7, 7, { duration: '45' })).toBe(45);
+    const tracks = homeYear().filter((t) => new Date(t.startTime).getMonth() === 6);
+    expect(
+      planReplay(tracks, parseSettings({ preset: 'recap', duration: '45' })).lengthFromPeriod,
+    ).toBe(false);
+  });
+
+  it('heads a short selection by its weeks, cut to its days, and a trip by its day', () => {
+    // August, two rides a day at home, and a ride far away on Wednesday the 12th.
+    const august: Track[] = [];
+    for (let date = 1; date <= 31; date++)
+      for (const hour of [8, 17])
+        august.push(loop(HOME[0], HOME[1], 40, new Date(2026, 7, date, hour)));
+    const away = loop(46.0, 14.5, 60, new Date(2026, 7, 12, 12));
+    const tracks = byDate([...august, away]);
+    const plan = homePlan(tracks, 30, 1080, 1920);
+    expect(plan.grouping).toBe('week');
+    const windows = plan.timeline.windows!;
+    const headline = (k: number) => plan.timeline.label!(windows[k].start + 0.01, 'dmy');
+    // The first week starts on Monday 27 July, the last one ends on Sunday 6 September.
+    expect(headline(0)).toBe('1–2 Aug 2026');
+    expect(headline(tracks.length - 1)).toBe('31 Aug 2026');
+    expect(headline(tracks.indexOf(away))).toBe('12 Aug 2026');
+    // A week in between, whole.
+    expect(headline(tracks.findIndex((t) => new Date(t.startTime).getDate() === 4))).toBe(
+      '3–9 Aug 2026',
+    );
   });
 });
