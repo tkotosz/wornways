@@ -423,7 +423,7 @@ export const SETTINGS: readonly SettingDefinition[] = [
       'activity: distance, time and the climb; a race: its clock, who is still out and the ' +
       'distance; a recap: the date, the activities, the distance and the climb; days in ' +
       'turn: the date, the distance, the climb and the time moving), and for a single ' +
-      'activity the elevation chart along the bottom',
+      'activity or days in turn the elevation chart along the bottom',
     help:
       'What is drawn over the replay, each widget centered on a point in percent across and ' +
       'down, with a size in percent (50 to 250, 100 when left out), separated by ";": ' +
@@ -466,8 +466,9 @@ export const SETTINGS: readonly SettingDefinition[] = [
     default: false,
     help:
       `The totals after the replay (${TOTALS_CARD_S} s more): for several activities the ` +
-      'activities, the distance, the moving time and the climb; for one the distance, the ' +
-      'moving time and the climb. On with the recap preset.',
+      'activities, the distance, the moving time and the climb (a trip grouped by day: the ' +
+      'days instead of the activities); for one the distance, the moving time and the climb. ' +
+      'On with the recap and multiday-trip presets.',
   },
   {
     name: 'totals-pause',

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// The editor, the app's one screen: designing the video, in sections, in the order things are
-// decided: the frame, how the routes play, the map, what is drawn over the replay, and how it
-// ends. One preview stays in view while the sections change. Where things are arranged on
+// The editor, the app's one screen: designing the video, in sections: how the routes play
+// (first, with the mode), the frame, the map, what is drawn over the replay, and how it ends. One preview stays in view while the sections change. Where things are arranged on
 // the picture (Overlay, Ending), it opens on a still; Play shows the draft and Edit goes back.
 // The sections are opened from the section bar, in any order.
 // Wide screens: a screen that does not scroll, in three columns: the sections on a rail, the
@@ -66,6 +65,8 @@ const props = defineProps<{
 }>();
 const adjustments = defineModel<Adjustments>({ required: true });
 const section = defineModel<Section>('section', { required: true });
+/** Playback's mode was tapped: the presets to pick from. */
+const emit = defineEmits<{ mode: [] }>();
 
 const current = computed(() => SECTIONS.find((s) => s.id === section.value)!);
 
@@ -374,6 +375,7 @@ function arrangeInLayout(): void {
         :plan="plan"
         view="rows"
         @open="openSetting"
+        @mode="emit('mode')"
       />
       <WidgetStrip
         v-else-if="board"
@@ -511,6 +513,7 @@ function arrangeInLayout(): void {
         v-model="adjustments"
         :activities="activities"
         :plan="plan"
+        @mode="emit('mode')"
       />
       <template v-else>
         <WidgetList

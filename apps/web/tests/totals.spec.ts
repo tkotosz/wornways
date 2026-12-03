@@ -28,7 +28,7 @@ test('turns the totals card on for Recap, and leaves the switch to the person', 
 
   // Recap: on.
   await pickPreset(page, 'Recap');
-  await expect(totals).toBeChecked();
+  await toEnding();
   await expect(totals).toBeChecked();
 
   // A length set keeps Recap, which leaves the length to the period: still on.
@@ -45,6 +45,7 @@ test('turns the totals card on for Recap, and leaves the switch to the person', 
 
   // Switched off under Recap, it stays off.
   await pickPreset(page, 'Recap');
+  await toEnding();
   await totals.click();
   await expect(totals).not.toBeChecked();
   await toPlayback();
@@ -177,4 +178,32 @@ test('pauses a second on the map and on the totals with Recap, the totals pause 
   await expect(totalsPause).toHaveValue('2.5');
   await page.getByTestId('group-totals').getByRole('switch', { name: 'Totals card' }).click();
   await expect(totalsPause).toBeHidden();
+});
+
+test('starts a multiday trip as Hero with the elevation chart, and its days on the totals card', async ({
+  page,
+  context,
+}) => {
+  page.setDefaultTimeout(15_000);
+  await offlineMap(context);
+  await openDemo(page, 'Multiday trip');
+
+  // Over the replay: the Hero layout, the elevation chart along the bottom.
+  await openSection(page, 'Overlay');
+  await expect(page.getByRole('button', { name: /^Layout: / })).toHaveAccessibleName(
+    'Layout: Hero',
+  );
+  await expect(page.getByRole('button', { name: /^Elevation chart on the picture/ })).toBeVisible();
+
+  // After it, the totals card, on: days, distance, moving time and climb.
+  await openSection(page, 'Ending');
+  await expect(
+    page.getByTestId('group-totals').getByRole('switch', { name: 'Totals card' }),
+  ).toBeChecked();
+  const onCard = page.locator('[data-widget]');
+  await expect(onCard).toHaveCount(4);
+  await expect(page.getByTestId('widget-0')).toContainText('days');
+  await expect(page.getByTestId('widget-1')).toContainText('total distance');
+  await expect(page.getByTestId('widget-2')).toContainText('total moving time');
+  await expect(page.getByTestId('widget-3')).toContainText('total climb');
 });

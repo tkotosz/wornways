@@ -242,6 +242,16 @@ describe('automaticTitle', () => {
     expect(automaticTitle(august, parseSettings(input))).toBe(title);
   });
 
+  it('names a trip played day by day by its own days, whatever period it was picked from', () => {
+    for (const input of [{ from: '2026', to: '2026' }, { from: '2026-08', to: '2026-08' }, {}])
+      expect(automaticTitle(august, parseSettings({ ...input, group: 'day' }))).toBe(
+        '1–4 Aug 2026',
+      );
+    expect(
+      automaticTitle(august, parseSettings({ preset: 'multiday-trip', from: '2026', to: '2026' })),
+    ).toBe('1–4 Aug 2026');
+  });
+
   it('uses the name of a single activity', () => {
     expect(automaticTitle([august[0]!], parseSettings({}))).toBe('Lunch Ride');
   });

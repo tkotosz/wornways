@@ -3,12 +3,15 @@ import type { Page } from '@playwright/test';
 import { offlineMap } from './offline-map.ts';
 import {
   activitiesPopup,
-  chooseStyle,
   expectSection,
+  modeButton,
   openActivities,
   openDemo,
+  openMode,
   openSection,
+  pickCard,
   pickPeriod,
+  pickPreset,
   pickSource,
   presetPopup,
   render,
@@ -28,7 +31,7 @@ async function only(page: Page, name: string) {
 const all = (page: Page) =>
   activitiesPopup(page).getByRole('checkbox', { name: 'Select all shown' }).check();
 
-test('asks for the preset for a new kind of selection, and keeps it for more or fewer', async ({
+test('opens a selection on Playback, its mode first, kept for each kind of selection', async ({
   page,
   context,
 }) => {
@@ -39,63 +42,63 @@ test('asks for the preset for a new kind of selection, and keeps it for more or 
   await pickPeriod(page);
   await useActivities(page);
 
-  // The first selection: the presets for several activities, none picked, and no way past
-  // them but a choice.
+  // No popup in the way: the editor on Playback, several activities as Recap, the first preset.
   const chooser = presetPopup(page);
+  await expect(chooser).toBeHidden();
+  await expectSection(page, 'Playback');
+  await expect(modeButton(page, 'Recap')).toBeVisible();
+  await expect(page.getByTestId('replay-summary')).toContainText('Recap');
+  await expect(page.getByRole('button', { name: /^Preset/ })).toHaveCount(0);
+
+  // The mode opens the presets for several activities, the one in use marked; it closes
+  // without a choice.
+  await openMode(page);
   await expect(chooser.getByRole('button', { name: /^(All at once|Recap|Multiday)/ })).toHaveText([
     /^Recap/,
     /^All at once/,
     /^Multiday trip/,
   ]);
-  await expect(chooser.getByRole('button', { name: 'Close' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(chooser).toBeVisible();
-  await chooseStyle(page, 'Recap');
-  await expect(chooser).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Preset: Recap' })).toBeVisible();
-  await openSection(page, 'Playback');
-  await expect(page.getByTestId('replay-summary')).toContainText('Recap');
-
-  // Fewer activities, still several: back to editing, the preset kept.
-  await openActivities(page);
-  await activitiesPopup(page).getByRole('checkbox', { name: 'Sa Calobra' }).uncheck();
-  await useActivities(page);
-  await expect(chooser).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Activities: 24' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Preset: Recap' })).toBeVisible();
-
-  // One activity has a single preset, Highlight, which it gets without asking.
-  await openActivities(page);
-  await only(page, 'Sa Calobra');
-  await useActivities(page);
-  await expect(chooser).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Preset: Highlight' })).toBeVisible();
-
-  // Several again: asked again. Playback set by hand can be kept.
-  await openActivities(page);
-  await all(page);
-  await useActivities(page);
-  await chooseStyle(page, 'All at once');
-  await page.getByRole('button', { name: /Fine-tune playback/ }).click();
-  await page.getByTestId('group-timing').getByRole('button', { name: 'Day', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Preset: Custom' })).toBeVisible();
-  await openActivities(page);
-  await only(page, 'Sa Calobra');
-  await useActivities(page);
-  await openActivities(page);
-  await all(page);
-  await useActivities(page);
-  await chooseStyle(page, 'Keep my own playback');
-  await expect(page.getByTestId('replay-summary')).toContainText('Custom playback');
-
-  // From the top bar the preset changes, the one in use marked, and closes without a choice.
-  await page.getByRole('button', { name: 'Preset: Custom' }).click();
-  await expect(chooser.getByRole('button', { name: /^Keep my own/ })).toHaveAttribute(
+  await expect(chooser.getByRole('button', { name: /^Recap/ })).toHaveAttribute(
     'aria-current',
     'true',
   );
   await chooser.getByRole('button', { name: 'Close' }).click();
   await expect(chooser).toBeHidden();
+  await pickPreset(page, 'All at once');
+  await expect(modeButton(page, 'All at once')).toBeVisible();
+
+  // Fewer activities, still several: back on Playback, the mode kept.
+  await openSection(page, 'Map');
+  await openActivities(page);
+  await activitiesPopup(page).getByRole('checkbox', { name: 'Sa Calobra' }).uncheck();
+  await useActivities(page);
+  await expect(page.getByRole('button', { name: 'Activities: 24' })).toBeVisible();
+  await expectSection(page, 'Playback');
+  await expect(modeButton(page, 'All at once')).toBeVisible();
+
+  // One activity: Highlight, its single preset.
+  await openActivities(page);
+  await only(page, 'Sa Calobra');
+  await useActivities(page);
+  await expect(modeButton(page, 'Highlight')).toBeVisible();
+
+  // Several again: the mode last picked for several.
+  await openActivities(page);
+  await all(page);
+  await useActivities(page);
+  await expect(modeButton(page, 'All at once')).toBeVisible();
+
+  // Playback set by hand is Custom, which the presets offer to keep.
+  await page.getByRole('button', { name: /Fine-tune playback/ }).click();
+  await page.getByTestId('group-timing').getByRole('button', { name: 'Day', exact: true }).click();
+  await expect(modeButton(page, 'Custom')).toBeVisible();
+  await openMode(page);
+  await expect(chooser.getByRole('button', { name: /^Keep my own/ })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await pickCard(page, 'Keep my own playback');
+  await expect(page.getByTestId('replay-summary')).toContainText('Custom playback');
 });
 
 test('sets the widgets with the preset, and keeps them with the playback kept', async ({
@@ -116,13 +119,13 @@ test('sets the widgets with the preset, and keeps them with the playback kept', 
   await expect(onPicture.filter({ hasText: 'Mallorca' })).toHaveCount(1);
 
   // …stays when the preset in use is picked again…
-  await page.getByRole('button', { name: 'Preset: Recap' }).click();
-  await chooseStyle(page, 'Recap');
+  await pickPreset(page, 'Recap');
+  await openSection(page, 'Overlay');
   await expect(onPicture.filter({ hasText: 'Mallorca' })).toHaveCount(1);
 
   // …and goes with another preset, whose video starts with its own widgets: a race's count.
-  await page.getByRole('button', { name: 'Preset: Recap' }).click();
-  await chooseStyle(page, 'All at once');
+  await pickPreset(page, 'All at once');
+  await openSection(page, 'Overlay');
   await expect(onPicture.filter({ hasText: 'Mallorca' })).toHaveCount(0);
   await expect(onPicture.filter({ hasText: /all\s*finished/ })).toHaveCount(1);
 
@@ -133,8 +136,8 @@ test('sets the widgets with the preset, and keeps them with the playback kept', 
   await openSection(page, 'Playback');
   await page.getByRole('button', { name: /Fine-tune playback/ }).click();
   await page.getByTestId('group-timing').getByRole('button', { name: 'Day', exact: true }).click();
-  await page.getByRole('button', { name: 'Preset: Custom' }).click();
-  await chooseStyle(page, 'Keep my own playback');
+  await openMode(page);
+  await pickCard(page, 'Keep my own playback');
   await openSection(page, 'Overlay');
   await expect(onPicture.filter({ hasText: 'Mallorca' })).toHaveCount(1);
 });
@@ -148,11 +151,11 @@ test('opens any section from its bar, and keeps it while popups open and close',
   await openDemo(page);
 
   const sections = page.getByRole('navigation', { name: 'Sections' }).getByRole('button');
-  const order = ['Frame', 'Playback', 'Map', 'Overlay', 'Ending'] as const;
+  const order = ['Playback', 'Frame', 'Map', 'Overlay', 'Ending'] as const;
   await expect(sections).toHaveText([...order]);
   // No visible title above the section bar; the heading is there for screen readers.
   await expect(page.getByRole('heading', { level: 1, name: 'Design your video' })).toBeAttached();
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   await openSection(page, 'Map');
 
   // The activities, closed without a change: the editor as it was.
@@ -181,6 +184,7 @@ test.describe('the editor on a phone', () => {
     page.setDefaultTimeout(15_000);
     await offlineMap(context);
     await openDemo(page, 'All at once');
+    await openSection(page, 'Frame');
 
     const preview = page.getByTestId('preview').getByRole('img');
     const sections = page.getByRole('navigation', { name: 'Sections' });
@@ -214,13 +218,14 @@ test.describe('the editor on a phone', () => {
     await expect(sheet).toBeHidden();
     await expect(page.getByRole('button', { name: 'Shape: Square 1:1' })).toBeVisible();
 
-    // Playback's strip: the length, the camera and its zoom, then the timing.
+    // Playback's strip: the mode, the length, the camera and its zoom, then the timing.
     await openSection(page, 'Playback');
     const chips = await page
       .locator('.setting-rows')
       .getByRole('button')
       .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')!.split(':')[0]));
     expect(chips).toEqual([
+      'Mode',
       'Length',
       'Camera',
       'Zoom',

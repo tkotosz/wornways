@@ -18,6 +18,7 @@ import { arrangeInLayout, layoutSlots, type LayoutName } from './layouts.ts';
 import { END_CARD_S, drawEndCard, endCardFrames } from './end-card.ts';
 import {
   AUTOMATIC_TOTALS,
+  AUTOMATIC_TOTALS_DAYS,
   AUTOMATIC_TOTALS_ONE,
   totalsWidgetHeight,
   TOTALS_CARD_S,
@@ -165,7 +166,8 @@ export type RenderOptions = {
   /**
    * What is drawn over the replay (see widgets.ts). Without it, the title at the top, the
    * values that suit the video at the bottom left (see `defaultMetrics`; a value the video
-   * cannot show is left out), and for a single activity the elevation chart along the bottom.
+   * cannot show is left out), and for a single activity or a trip (`byDay`) the elevation
+   * chart along the bottom.
    */
   widgets?: Widget[];
   /**
@@ -732,8 +734,8 @@ export function createRenderer(
   const startValues = metricValues(0);
   /**
    * The widgets set, else the ones a video starts with, arranged in its layout: the title, the
-   * values that suit it (each with its icon), and for one activity with heights the elevation
-   * chart.
+   * values that suit it (each with its icon), and for one activity or a trip (grouped by day)
+   * with heights the elevation chart.
    */
   const startingWidgets = (): Widget[] =>
     arrangeInLayout(
@@ -750,7 +752,7 @@ export function createRenderer(
             y: 50,
             size: 100,
           })),
-        ...(kind === 'single' && hasElevation
+        ...((kind === 'single' || kind === 'days') && hasElevation
           ? [{ kind: 'chart', chart: 'elevation', x: 50, y: 50, size: 100 } as Widget]
           : []),
       ],
@@ -1616,7 +1618,11 @@ export function createRenderer(
           totals(),
           1,
           [singular, plural],
-          kind === 'single' ? AUTOMATIC_TOTALS_ONE : AUTOMATIC_TOTALS,
+          kind === 'single'
+            ? AUTOMATIC_TOTALS_ONE
+            : kind === 'days'
+              ? AUTOMATIC_TOTALS_DAYS
+              : AUTOMATIC_TOTALS,
           units,
         ).map((entry): Widget => ({
           kind: 'metric',

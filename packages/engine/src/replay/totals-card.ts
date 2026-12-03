@@ -79,6 +79,13 @@ export const TOTALS_FIELDS: readonly TotalsField[] = METRICS.filter(
 export const AUTOMATIC_TOTALS: readonly TotalsField[] = ['count', 'distance', 'moving', 'climb'];
 /** The values a single activity's totals card shows unless told otherwise. */
 export const AUTOMATIC_TOTALS_ONE: readonly TotalsField[] = ['distance', 'moving', 'climb'];
+/** The values a trip's totals card (activities grouped by day) shows unless told otherwise. */
+export const AUTOMATIC_TOTALS_DAYS: readonly TotalsField[] = [
+  'days',
+  'distance',
+  'moving',
+  'climb',
+];
 
 /** The values that mean nothing for one activity: the count, the days and the per activity. */
 const SEVERAL_ONLY = (field: TotalsField) =>

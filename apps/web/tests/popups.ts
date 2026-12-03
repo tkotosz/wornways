@@ -74,21 +74,34 @@ export function openActivities(page: Page) {
 export const presetPopup = (page: Page) =>
   page.getByRole('dialog', { name: 'How should it play?' });
 
-/** The preset cards, named by the preset. */
-const PRESET_CARD = /^(Recap|All at once|Multiday trip|Highlight|Keep my own playback)/;
+/** Playback's mode, which names the preset in use ("Mode: Recap"), while Playback is open. */
+export const modeButton = (page: Page, name?: string) =>
+  page.getByRole('button', { name: name === undefined ? /^Mode: / : `Mode: ${name}` });
 
-/** Picks how the video plays: the preset named, else the first one offered. */
-export async function chooseStyle(page: Page, name?: string) {
-  const cards = presetPopup(page).getByRole('button', {
-    name: name ? new RegExp(`^${name}`) : PRESET_CARD,
-  });
-  await cards.first().click();
+/** Opens the presets from Playback's mode. */
+export async function openMode(page: Page) {
+  await openSection(page, 'Playback');
+  await modeButton(page).click();
+  await expect(presetPopup(page)).toBeVisible();
 }
 
-/** Picks another preset from the top bar. */
+/** Picks the card named in the open preset popup: a preset, or Keep my own playback. */
+export async function pickCard(page: Page, name: string) {
+  await presetPopup(page)
+    .getByRole('button', { name: new RegExp(`^${name}`) })
+    .first()
+    .click();
+}
+
+/** Picks how the video plays: the preset named, from Playback's mode; else the one it starts with. */
+export async function chooseStyle(page: Page, name?: string) {
+  if (name !== undefined) await pickPreset(page, name);
+}
+
+/** Picks another preset from Playback's mode. */
 export async function pickPreset(page: Page, name: string) {
-  await page.getByRole('button', { name: /^Preset: / }).click();
-  await chooseStyle(page, name);
+  await openMode(page);
+  await pickCard(page, name);
 }
 
 /** The preset cards offered in the preset popup, by name. */

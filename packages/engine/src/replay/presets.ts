@@ -33,7 +33,9 @@ export const PRESETS: Record<Preset, PresetDefinition> = {
     settings: { group: 'all', 'group-pace': 'real', duration: '30', layout: 'hero-pair' },
   },
   'multiday-trip': {
-    help: 'one day after another, a longer day getting more time, the camera following the route',
+    help:
+      'one day after another, a longer day getting more time, the camera following the route, ' +
+      'then the totals',
     activities: 'several',
     settings: {
       group: 'day',
@@ -41,7 +43,8 @@ export const PRESETS: Record<Preset, PresetDefinition> = {
       'group-pace': 'fit',
       duration: '45',
       camera: 'follow',
-      layout: 'classic',
+      'totals-card': true,
+      layout: 'hero',
     },
   },
   highlight: {
