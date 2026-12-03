@@ -8,7 +8,7 @@
 //   ones (their positions lie in a game's world), never move the camera.
 // - Between steps the camera moves first and the drawing waits for it: a pan, or for a long
 //   jump a pan that zooms out on the way and back in.
-// - The video ends on home.
+// - The video ends on the whole map: the camera pulls back to show every activity.
 
 import { trackLengthM } from '../track/clean.ts';
 import { distanceM, mercatorX, mercatorY } from '../track/geo.ts';
@@ -231,14 +231,34 @@ function homeBoxOf(tracks: Track[]): Box | null {
   );
 }
 
+/** The box around every point of these tracks. */
+function wholeBoxOf(tracks: Track[]): Box | null {
+  let box: Box | null = null;
+  for (const track of tracks) {
+    const { xs, ys } = shapeOf(track);
+    for (let i = 0; i < xs.length; i++) {
+      box ??= { x0: xs[i], y0: ys[i], x1: xs[i], y1: ys[i] };
+      box.x0 = Math.min(box.x0, xs[i]);
+      box.x1 = Math.max(box.x1, xs[i]);
+      box.y0 = Math.min(box.y0, ys[i]);
+      box.y1 = Math.max(box.y1, ys[i]);
+    }
+  }
+  return box;
+}
+
+/** The width a frame of this shape shows when it fits a box exactly, in Mercator units. */
+function fitWidth(box: Box, width: number, height: number): number {
+  const area = trackArea(width, height);
+  return Math.max(box.x1 - box.x0, ((box.y1 - box.y0) * area.w) / area.h);
+}
+
 /**
  * The width home's frame shows, in Mercator units, for a frame of this shape: the box with a
  * margin, `closer` times closer (the camera zoom setting: 2 is twice as close).
  */
 function frameWidth(box: Box, width: number, height: number, closer: number): number {
-  const area = trackArea(width, height);
-  const fit = Math.max(box.x1 - box.x0, ((box.y1 - box.y0) * area.w) / area.h);
-  return (fit * HOME_MARGIN) / closer;
+  return (fitWidth(box, width, height) * HOME_MARGIN) / closer;
 }
 
 /** Home's frame as the camera shows it: its middle, the width it shows, the frame's shape. */
@@ -297,7 +317,11 @@ function stepEnds(step: YearStep, tracks: Track[], home: Box): [Point, Point] {
 
 /** How long the camera takes to move between two points, in seconds; 0: no move. */
 function moveSeconds(a: Point, b: Point, width: number): number {
-  const widths = Math.hypot(a.x - b.x, a.y - b.y) / width;
+  return widthsSeconds(Math.hypot(a.x - b.x, a.y - b.y) / width);
+}
+
+/** How long the camera takes to move this many frame widths, in seconds; 0: no move. */
+function widthsSeconds(widths: number): number {
   if (widths < NO_MOVE_WIDTHS) return 0;
   // A short hop quickly; a far jump longer the farther, but less than in proportion, so it
   // stays easy to follow.
@@ -306,6 +330,15 @@ function moveSeconds(a: Point, b: Point, width: number): number {
     MOVE_MAX_S,
     MOVE_MIN_S + MOVE_PER_WIDTH_S + MOVE_PER_DOUBLING_S * Math.log2(widths),
   );
+}
+
+/**
+ * How long the pull back to the whole map at the end takes, in seconds: as long as a move as
+ * many frame widths as the whole map is `wider` than home's frame, or as the `away` frame
+ * widths its middle is from where the camera is, if more; 0 when the camera already shows it.
+ */
+function pullBackSeconds(wider: number, away: number): number {
+  return widthsSeconds(Math.max(wider - 1 < NO_MOVE_WIDTHS ? 0 : wider, away));
 }
 
 export type YearPlan = {
@@ -377,30 +410,33 @@ export function yearReviewPlan(
   const steps =
     grouping === 'month' ? byMonth : yearSteps(tracks, shown, FOLLOW_MIN_WIDTHS * frameM, grouping);
 
-  // The moves before each step (and back home at the end).
+  // The moves before each step (and the pull back to the whole map at the end).
   const moves = steps.map((step, i) => {
     if (!home || i === 0) return 0;
     const from = stepEnds(steps[i - 1], tracks, home)[1];
     const to = stepEnds(step, tracks, home)[0];
     return moveSeconds(from, to, frameW);
   });
-  const backHome =
-    home && steps.length
-      ? moveSeconds(
-          stepEnds(steps[steps.length - 1], tracks, home)[1],
-          stepEnds({ kind: 'home', tracks: [] }, tracks, home)[0],
-          frameW,
+  // The whole map is what the video's base view frames: every activity with a real position.
+  const whole = wholeBoxOf(tracks.filter((track) => !isVirtual(track)));
+  const lastEnd = home && steps.length ? stepEnds(steps[steps.length - 1], tracks, home)[1] : null;
+  const pullBack =
+    whole && lastEnd
+      ? pullBackSeconds(
+          fitWidth(whole, width, height) / frameW,
+          Math.hypot(lastEnd.x - (whole.x0 + whole.x1) / 2, lastEnd.y - (whole.y0 + whole.y1) / 2) /
+            frameW,
         )
       : 0;
   // Many far trips can leave little time for anything else: past a share, every move is
   // shortened alike (never below the shortest move).
-  const allMoves = moves.reduce((a, b) => a + b, 0) + backHome;
+  const allMoves = moves.reduce((a, b) => a + b, 0) + pullBack;
   const squeeze = allMoves > build * MOVES_MAX_SHARE ? (build * MOVES_MAX_SHARE) / allMoves : 1;
   moves.forEach((m, i) => {
     if (m > 0) moves[i] = Math.max(MOVE_MIN_S, m * squeeze);
   });
   const moving =
-    moves.reduce((a, b) => a + b, 0) + Math.max(backHome * squeeze, backHome && MOVE_MIN_S);
+    moves.reduce((a, b) => a + b, 0) + Math.max(pullBack * squeeze, pullBack && MOVE_MIN_S);
 
   // Following at a steady pace, faster when the time would not do; the months at home share
   // the rest by the square root of their distance.
@@ -542,7 +578,7 @@ const smoothstep = (s: number) => s * s * (3 - 2 * s);
  * The camera, at home's zoom all along (followed activities a little wider if the pace would
  * race): home's middle while a month plays there, a followed
  * activity's head while it is drawn, and in the time before each step a move from where the
- * last one left it to where the next one starts.
+ * last one left it to where the next one starts. At the end it pulls back to the whole map.
  */
 export function yearReviewCamera(
   tracks: Track[],
@@ -661,26 +697,24 @@ export function yearReviewCamera(
     }
     previousEnd = stepEnd;
   }
-  // The end: back home, then hold.
-  // Home again at least half a second before the end, however short the time left.
-  const backFrames = Math.max(
+  // The end: out to the whole map (the base view, every activity in it), then hold; there at
+  // least half a second before the end, however short the time left. Timed as the plan
+  // timed it: from home's zoom.
+  const whole = { x: midX, y: midY };
+  const outFrames = Math.max(
     0,
     Math.min(
       Math.round(
-        moveSeconds(
-          { x: last.x / widthPx, y: last.y / widthPx },
-          { x: homeMiddle.x / widthPx, y: homeMiddle.y / widthPx },
-          1,
-        ) * fps,
+        pullBackSeconds(zoom0, Math.hypot(last.x - whole.x, last.y - whole.y) / widthPx) * fps,
       ),
       frames - previousEnd - Math.round(0.5 * fps),
     ),
   );
-  move(last, homeMiddle, lastZoom, homeZoom, previousEnd, previousEnd + backFrames);
-  for (let f = previousEnd + backFrames; f < frames; f++) {
-    cx[f] = homeMiddle.x;
-    cy[f] = homeMiddle.y;
-    lz[f] = homeZoom;
+  move(last, whole, lastZoom, 0, previousEnd, previousEnd + outFrames);
+  for (let f = previousEnd + outFrames; f < frames; f++) {
+    cx[f] = whole.x;
+    cy[f] = whole.y;
+    lz[f] = 0;
   }
 
   const zoom = new Float32Array(frames);

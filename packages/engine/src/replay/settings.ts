@@ -354,7 +354,7 @@ export const SETTINGS: readonly SettingDefinition[] = [
       'use zoom. home: framed on home, where most of the distance starts, its activities ' +
       'drawn a month at a time (finer for a short selection); each activity that leaves the ' +
       'frame is followed in turn at the same zoom, and the camera moves before each one. ' +
-      'Short and virtual activities never move it. It ends on home, and sets its own pacing, ' +
+      'Short and virtual activities never move it. It ends on the whole map, and sets its own pacing, ' +
       'so the timing settings other than the video length do not apply.',
   },
   {

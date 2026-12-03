@@ -175,7 +175,7 @@ positions lie in a game's world), never move the camera: they are drawn with the
 wherever they are. After a followed activity, the ones that start in sight of where it ends
 (within half the frame) are drawn once it is, one after another, while the camera stays; the
 others are drawn along with it. The headline is the month (or the week or day, for a short selection)
-throughout, followed activities too. The video ends on home. The grouping, time share, group pace and overlap settings do not apply with it; the web app hides them while it is on and says so in their place.
+throughout, followed activities too. The video ends by pulling back from where the last activity leaves the camera to the whole map, every activity in view (virtual ones aside), taking as long as a far jump (up to 2.5 s). The grouping, time share, group pace and overlap settings do not apply with it; the web app hides them while it is on and says so in their place.
 
 Camera zoom scales how close a moving camera gets: at 200% the follow camera is twice as
 close to each route as it would choose, at 50% it shows twice as much; the zoom camera's

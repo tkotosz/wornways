@@ -191,8 +191,8 @@ describe('yearReviewCamera', () => {
       const followed = plan.steps.find((s) => s.kind === 'follow')!.tracks[0];
       const w = plan.timeline.windows![followed];
       return {
-        // The end: home.
-        home: camera.zoom[camera.zoom.length - 1],
+        // The start: home.
+        home: camera.zoom[0],
         following: camera.zoom[Math.round((w.start + w.duration / 2) * fps)],
       };
     };
@@ -200,6 +200,31 @@ describe('yearReviewCamera', () => {
     const usual = zooms(1);
     expect(usual.following).toBeCloseTo(usual.home, 3);
     expect(zooms(2).home).toBeCloseTo(usual.home * 2, 1);
+  });
+
+  it('ends on the whole map: pulls back to the base view after the last step and holds it', () => {
+    const tracks = byDate([...homeYear(), tour(day(6, 6))]);
+    const plan = yearReviewPlan(tracks, 60, 1080, 1920);
+    const camera = yearReviewCamera(tracks, plan, fitView(tracks, 1080, 1920), fps);
+    const last = plan.steps[plan.steps.length - 1];
+    const lastEnd = Math.max(
+      ...last.tracks.map((k) => {
+        const w = plan.timeline.windows![k];
+        return Math.round((w.start + w.duration) * fps);
+      }),
+    );
+    // Close on home while the last month is drawn: the tour reaches far past it.
+    expect(camera.zoom[lastEnd - 1]).toBeGreaterThan(1.5);
+    // The base view (zoom 1, no shift) for the last half second at least.
+    const frames = camera.zoom.length;
+    for (let f = frames - Math.round(0.5 * fps); f < frames; f++) {
+      expect(camera.zoom[f]).toBe(1);
+      expect(camera.tx[f]).toBeCloseTo(0, 6);
+      expect(camera.ty[f]).toBeCloseTo(0, 6);
+    }
+    // Getting there takes a while: no cut.
+    const out = camera.zoom.findIndex((z, f) => f >= lastEnd && z === 1);
+    expect(out - lastEnd).toBeGreaterThan(0.5 * fps);
   });
 
   it('draws a short ride where a followed one ends after it, and holds there meanwhile', () => {
