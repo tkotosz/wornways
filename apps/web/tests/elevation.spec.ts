@@ -83,7 +83,7 @@ test('starts several activities without the elevation chart, which can be added'
   await page.getByRole('button', { name: 'Choose activities' }).click();
   await pickPeriod(page);
   await useActivities(page);
-  await chooseStyle(page);
+  await chooseStyle(page, 'All at once');
   await openSection(page, 'Overlay');
 
   // Several activities start without the chart; added, it is drawn.

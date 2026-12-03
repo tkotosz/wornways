@@ -40,8 +40,13 @@ export type RenderSettings = {
   endNear: NearPlace | null;
 
   // Timing
-  /** Video length in seconds, exact; a single activity may be shorter. */
+  /**
+   * Video length in seconds, exact; a single activity may be shorter, and the home camera
+   * chooses its own when it was not entered (see `durationSet`).
+   */
   duration: number;
+  /** Whether the length was entered, rather than given by a preset or the default. */
+  durationSet: boolean;
   /**
    * What one group covers: an activity, a calendar day, week or month, or every activity;
    * auto: the finest of activity, day, week and month that gives every group at least 1.5 s.
@@ -264,7 +269,8 @@ export const SETTINGS: readonly SettingDefinition[] = [
     default: '30',
     help:
       'Length of the video, exact. A single activity runs 15 to 60 s depending on how ' +
-      'long it was, never longer than this.',
+      'long it was, never longer than this. The home camera, when it is not given, takes ' +
+      '30 s for a month of activities or less, 60 s from half a year, in proportion between.',
   },
   {
     name: 'group',
@@ -352,10 +358,12 @@ export const SETTINGS: readonly SettingDefinition[] = [
       'whole area from the first frame. follow: track the moving end of each route, then ' +
       'pull back to show every route. Races, and activities drawn for under a second each, ' +
       'use zoom. home: framed on home, where most of the distance starts, its activities ' +
-      'drawn a month at a time (finer for a short selection); each activity that leaves the ' +
+      'drawn a month at a time (a week at most for a month or less, finer when there is time); ' +
+      'each activity that leaves the ' +
       'frame is followed in turn at the same zoom, and the camera moves before each one. ' +
       'Short and virtual activities never move it. It ends on the whole map, and sets its own pacing, ' +
-      'so the timing settings other than the video length do not apply.',
+      'so the timing settings other than the video length do not apply; unless a length is ' +
+      'given, it takes 30 s for a month of activities or less, 60 s from half a year.',
   },
   {
     name: 'camera-zoom',
@@ -747,6 +755,7 @@ export function parseSettings(input: SettingsInput): RenderSettings {
     startNear: near('start-near', 'start-radius'),
     endNear: near('end-near', 'end-radius'),
     duration: number('duration'),
+    durationSet: input['duration'] !== undefined,
     group: choice<'auto' | Grouping>('group'),
     share: choice<'even' | 'distance'>('share'),
     groupPace: choice<'fit' | 'real'>('group-pace'),

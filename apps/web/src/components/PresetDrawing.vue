@@ -9,12 +9,6 @@ defineProps<{ preset: PresetChoice }>();
 type Line = { length: number; from: number; to: number };
 
 const LINES: Record<PresetChoice, Line[]> = {
-  // One after another, each the same time.
-  recap: [
-    { length: 1, from: 0, to: 0.25 },
-    { length: 0.55, from: 0.25, to: 0.5 },
-    { length: 0.8, from: 0.5, to: 0.75 },
-  ],
   // All start together at the same speed, so the shorter ones finish first.
   'all-at-once': [
     { length: 1, from: 0, to: 0.75 },
@@ -27,8 +21,8 @@ const LINES: Record<PresetChoice, Line[]> = {
     { length: 0.45, from: 0, to: 0.3 },
     { length: 1, from: 0.3, to: 0.75 },
   ],
-  // Month after month: two at home, a trip, home again.
-  'year-review': [
+  // In date order: two batches at home, a trip, home again.
+  recap: [
     { length: 0.7, from: 0, to: 0.2 },
     { length: 0.5, from: 0.2, to: 0.38 },
     { length: 1, from: 0.38, to: 0.6 },

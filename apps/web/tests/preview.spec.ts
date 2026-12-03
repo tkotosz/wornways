@@ -27,7 +27,7 @@ test('plays a draft of the video in the preview, and edits on a still', async ({
   await pickPeriod(page);
   await expect(page.getByTestId('chosen-count')).toContainText('25 of 25 activities selected');
   await useActivities(page);
-  await chooseStyle(page);
+  await chooseStyle(page, 'All at once');
 
   // The still picture first, under a band that says it is a preview, drawn as large as it
   // shows; Play makes the draft and plays it in its place.

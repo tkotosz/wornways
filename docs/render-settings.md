@@ -31,13 +31,12 @@ Single- and multi-activity replays remember their timing and camera settings ind
 Use **Reset playback to defaults** under Fine-tune playback for the same starting settings as
 `wornways render` without a preset.
 
-| Preset          | What it plays                                                                                  | Settings                                                                                 |
-| --------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `all-at-once`   | every activity starts at the same moment and moves at its real pace                            | `--group all --group-pace real --duration 30`                                            |
-| `recap`         | activities in turn, grouped as needed (a week by activity, a year by month), then their totals | `--group auto --share even --group-pace fit --duration 30 --totals-card`                 |
-| `multiday-trip` | one day after another, a longer day getting more time, the camera following the route          | `--group day --share distance --group-pace fit --duration 45 --camera follow`            |
-| `year-review`   | a year in date order: home a month at a time, each activity that leaves it followed in turn    | `--duration 60 --camera home --end-pause 1 --totals-card --totals-pause 1 --layout hero` |
-| `highlight`     | for one activity: a 15-second clip with the camera following the route                         | `--duration 15 --camera follow`                                                          |
+| Preset          | What it plays                                                                                                                                         | Settings                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `recap`         | activities in date order: home framed and drawn in batches, each activity that leaves it followed in turn, ending on the whole map, then their totals | `--camera home --end-pause 1 --totals-card --totals-pause 1 --layout hero`    |
+| `all-at-once`   | every activity starts at the same moment and moves at its real pace                                                                                   | `--group all --group-pace real --duration 30`                                 |
+| `multiday-trip` | one day after another, a longer day getting more time, the camera following the route                                                                 | `--group day --share distance --group-pace fit --duration 45 --camera follow` |
+| `highlight`     | for one activity: a 15-second clip with the camera following the route                                                                                | `--duration 15 --camera follow`                                               |
 
 ## Settings
 
@@ -77,15 +76,15 @@ that fill in the start and the end. In Custom, enter a day, month or year in eit
 
 The fields beside numeric sliders accept exact values within the same ranges as the CLI.
 
-| Setting      | CLI flag       | Values                                                                                                                                                                  | Default                     |
-| ------------ | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| Video length | `--duration`   | 5–60 s, exact                                                                                                                                                           | 30 s                        |
-| Grouping     | `--group`      | `activity`, `day`, `week` (Monday to Sunday), `month`, `all`; `auto`: the finest of activity, day, week and month that gives every group at least 1.5 s                 | `auto`                      |
-| Time share   | `--share`      | `even`: every group the same time; `distance`: time grows with the square root of the group's distance                                                                  | `even`                      |
-| Group pace   | `--group-pace` | `fit`: a group's activities all finish together; `real`: they move at their real pace on one clock that starts slow and speeds up, the longest filling the group's time | `fit`                       |
-| Overlap      | `--overlap`    | 0–80%: lets the next group start before the current one has finished; at 40% it starts when the current one is 60% drawn                                                | 0%                          |
-| Drawing pace | `--pace`       | `time` or `distance`                                                                                                                                                    | `time`                      |
-| End pause    | `--end-pause`  | 0–10 s: the finished picture stays on screen this long after the replay, before the totals card and the end card; added to the video's length                           | 0 s; 1 s with `year-review` |
+| Setting      | CLI flag       | Values                                                                                                                                                                  | Default               |
+| ------------ | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| Video length | `--duration`   | 5–60 s, exact                                                                                                                                                           | 30 s                  |
+| Grouping     | `--group`      | `activity`, `day`, `week` (Monday to Sunday), `month`, `all`; `auto`: the finest of activity, day, week and month that gives every group at least 1.5 s                 | `auto`                |
+| Time share   | `--share`      | `even`: every group the same time; `distance`: time grows with the square root of the group's distance                                                                  | `even`                |
+| Group pace   | `--group-pace` | `fit`: a group's activities all finish together; `real`: they move at their real pace on one clock that starts slow and speeds up, the longest filling the group's time | `fit`                 |
+| Overlap      | `--overlap`    | 0–80%: lets the next group start before the current one has finished; at 40% it starts when the current one is 60% drawn                                                | 0%                    |
+| Drawing pace | `--pace`       | `time` or `distance`                                                                                                                                                    | `time`                |
+| End pause    | `--end-pause`  | 0–10 s: the finished picture stays on screen this long after the replay, before the totals card and the end card; added to the video's length                           | 0 s; 1 s with `recap` |
 
 0.4 s of map come before the first group and up to 2.5 s on the finished picture after
 the last (at most a tenth of the video; only 0.3 s when the totals card or the end card
@@ -146,7 +145,7 @@ a chart and the stats clear of what Instagram and TikTok cover on a story (the t
 bottom 35%). The title goes in its slot at the top. The slots are planned on a story frame
 and keep their size in pixels on any other; a chart and the title keep their width. A stat is
 sized to fit its slot; a row of centered slots it does not fill is spread about its middle.
-Each preset has a layout that fits the stats it starts with: Recap and Multiday trip Classic,
+Each preset has a layout that fits the stats it starts with: Recap Hero, Multiday trip Classic,
 Highlight Classic pair, All at once Hero pair.
 
 In the Frame section, choose a frame preset or enter a custom size such as `640x480`. Both
@@ -160,11 +159,14 @@ to start. Races use the zoom-out camera, and so do videos whose activities are d
 less than a second each (typically a year or more), where following would jump from one
 activity to the next every few frames.
 
-The home camera is for a year or more of activities, most of them around home. Home is the
+The home camera is for a week to a year or more of activities, most of them around home.
+Unless a length is given, it takes 30 s when the activities start within 31 days, 60 s from
+182 days, in proportion between, in whole seconds. Home is the
 start with the most distance starting within 40 km of it; its frame fits where those
 activities go (the farthest 2% of their points left out), with a 15% margin, in the video's
 shape. Activities that stay in that frame are drawn together a month at a time (a week, a day
-or an activity at a time when the selection is short enough to give each at least 1.5 s).
+or an activity at a time when the selection is short enough to give each at least 1.5 s; a
+week at the most when the activities start within 31 days).
 Every activity that starts outside it or spends at least 40% of its route outside it is
 followed on its own, at home's zoom, the map scrolling at a steady pace chosen so everything
 fits (at least 0.6 frame widths a second; past 1.5 the camera follows wider instead of
@@ -175,7 +177,9 @@ positions lie in a game's world), never move the camera: they are drawn with the
 wherever they are. After a followed activity, the ones that start in sight of where it ends
 (within half the frame) are drawn once it is, one after another, while the camera stays; the
 others are drawn along with it. The headline is the month (or the week or day, for a short selection)
-throughout, followed activities too. The video ends by pulling back from where the last activity leaves the camera to the whole map, every activity in view (virtual ones aside), taking as long as a far jump (up to 2.5 s). The grouping, time share, group pace and overlap settings do not apply with it; the web app hides them while it is on and says so in their place.
+throughout, followed activities too; when the activities start within 31 days a followed
+activity shows its own day, and the first and last weeks are cut to the days of the
+selection. The video ends by pulling back from where the last activity leaves the camera to the whole map, every activity in view (virtual ones aside), taking as long as a far jump (up to 2.5 s). The grouping, time share, group pace and overlap settings do not apply with it; the web app hides them while it is on and says so in their place.
 
 Camera zoom scales how close a moving camera gets: at 200% the follow camera is twice as
 close to each route as it would choose, at 50% it shows twice as much; the zoom camera's
@@ -388,7 +392,7 @@ decides over the preset.
 | Setting          | CLI flag                             | Values                                                                                                | Default                                                   |
 | ---------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | Show totals card | `--totals-card` / `--no-totals-card` | on/off                                                                                                | off; on with `recap`                                      |
-| Totals pause     | `--totals-pause`                     | 0–10 s: the finished card stays on screen this long, before the end card; added to the video's length | 0 s; 1 s with `year-review`                               |
+| Totals pause     | `--totals-pause`                     | 0–10 s: the finished card stays on screen this long, before the end card; added to the video's length | 0 s; 1 s with `recap`                                     |
 | Widgets          | `--totals-widgets`                   | as `--widgets`: `text:"…"@x,y,size`, `distance@x,y,…`                                                 | `count`, `distance`, `moving`, `climb`, without the title |
 
 ### Branding

@@ -3,7 +3,7 @@
 // presets are meant for several activities, one for a single activity.
 
 /** A preset's name, as the `preset` setting takes it. */
-export type Preset = 'recap' | 'all-at-once' | 'multiday-trip' | 'year-review' | 'highlight';
+export type Preset = 'recap' | 'all-at-once' | 'multiday-trip' | 'highlight';
 
 export type PresetDefinition = {
   help: string;
@@ -14,24 +14,23 @@ export type PresetDefinition = {
 };
 
 export const PRESETS: Record<Preset, PresetDefinition> = {
+  recap: {
+    help:
+      'activities in date order: home framed and drawn in batches, each activity that leaves ' +
+      'it followed in turn, ending on the whole map, then the totals',
+    activities: 'several',
+    settings: {
+      camera: 'home',
+      'end-pause': '1',
+      'totals-card': true,
+      'totals-pause': '1',
+      layout: 'hero',
+    },
+  },
   'all-at-once': {
     help: 'every activity starts at the same moment and moves at its real pace',
     activities: 'several',
     settings: { group: 'all', 'group-pace': 'real', duration: '30', layout: 'hero-pair' },
-  },
-  recap: {
-    help:
-      'activities in turn, grouped as needed (a week by activity, a year by month), then ' +
-      'their totals',
-    activities: 'several',
-    settings: {
-      group: 'auto',
-      share: 'even',
-      'group-pace': 'fit',
-      duration: '30',
-      'totals-card': true,
-      layout: 'classic',
-    },
   },
   'multiday-trip': {
     help: 'one day after another, a longer day getting more time, the camera following the route',
@@ -43,20 +42,6 @@ export const PRESETS: Record<Preset, PresetDefinition> = {
       duration: '45',
       camera: 'follow',
       layout: 'classic',
-    },
-  },
-  'year-review': {
-    help:
-      'a year in date order: home framed and drawn a month at a time, each activity that ' +
-      'leaves it followed in turn, then the totals',
-    activities: 'several',
-    settings: {
-      duration: '60',
-      camera: 'home',
-      'end-pause': '1',
-      'totals-card': true,
-      'totals-pause': '1',
-      layout: 'hero',
     },
   },
   highlight: {

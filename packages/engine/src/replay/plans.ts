@@ -2,7 +2,7 @@
 
 import { trackLengthM } from '../track/clean.ts';
 import { canFollow } from './follow.ts';
-import { yearReviewPlan, type HomeGrouping } from './year-review.ts';
+import { homePlan, type HomeGrouping } from './home-camera.ts';
 import { chronologicalTimeline, groupTimeline, raceTimeline, type Timeline } from './timeline.ts';
 import type { Track } from '../track/types.ts';
 import { dateSpan, dayText, monthText, type DateFormat } from './formats.ts';
@@ -18,7 +18,9 @@ export type Plan = {
    */
   groups?: { count: number; unit: Grouping; shortest: number; longest: number; race: boolean };
   /** For the home camera: the steps at home, what each covers, and how many are followed. */
-  year?: { homeSteps: number; unit: HomeGrouping; followed: number };
+  home?: { homeSteps: number; unit: HomeGrouping; followed: number };
+  /** Whether the video's length was chosen from the period of the activities. */
+  lengthFromPeriod?: boolean;
 };
 
 export const dayFormat = new Intl.DateTimeFormat('en-GB', {
@@ -230,6 +232,28 @@ export function activityPlan(track: Track, maxS: number, hold = HOLD_S): Plan {
   };
 }
 
+/** Up to this many days between the first start and the last, the home camera's shortest video… */
+const PERIOD_SHORT_DAYS = 31;
+const PERIOD_SHORT_S = 30;
+/** …from this many, its longest; in between, in proportion. */
+const PERIOD_LONG_DAYS = 182;
+const PERIOD_LONG_S = 60;
+
+/**
+ * The home camera's length in seconds: the length entered, else one chosen from the days
+ * between the first activity's start and the last one's: 30 s up to a month, 60 s from half a
+ * year, in proportion in between, in whole seconds. The tracks must be in date order.
+ */
+export function homeDuration(tracks: Track[], settings: RenderSettings): number {
+  if (settings.durationSet || tracks.length === 0) return settings.duration;
+  const days = (tracks[tracks.length - 1].startTime - tracks[0].startTime) / 86_400_000;
+  const share = Math.min(
+    1,
+    Math.max(0, (days - PERIOD_SHORT_DAYS) / (PERIOD_LONG_DAYS - PERIOD_SHORT_DAYS)),
+  );
+  return Math.round(PERIOD_SHORT_S + share * (PERIOD_LONG_S - PERIOD_SHORT_S));
+}
+
 /** A plan and the camera that films it, which can differ from the one asked for. */
 export type ReplayPlan = Plan & { camera: RenderSettings['camera'] };
 
@@ -248,16 +272,22 @@ export function planReplay(tracks: Track[], settings: RenderSettings): ReplayPla
     return { ...activityPlan(tracks[0], settings.duration, hold), camera: settings.camera };
   }
   if (settings.camera === 'home') {
-    const { timeline, note, steps, grouping } = yearReviewPlan(
+    const { timeline, note, steps, grouping } = homePlan(
       tracks,
-      settings.duration,
+      homeDuration(tracks, settings),
       settings.width,
       settings.height,
       settings.cameraZoom / 100,
     );
     const homeSteps = steps.filter((step) => step.kind === 'home').length;
     const followed = steps.length - homeSteps;
-    return { timeline, note, camera: 'home', year: { homeSteps, unit: grouping, followed } };
+    return {
+      timeline,
+      note,
+      camera: 'home',
+      home: { homeSteps, unit: grouping, followed },
+      lengthFromPeriod: !settings.durationSet,
+    };
   }
   const plan = groupsPlan(tracks, settings);
   if (settings.camera !== 'follow' || canFollow(plan.timeline, SHORTEST_FOLLOWED_S))

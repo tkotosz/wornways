@@ -828,21 +828,21 @@ test('sets up the video and its text, and keeps both for the next visit', async 
   await toActivities(page);
   await pickPeriod(page);
   await useActivities(page); // to the editor, on Frame
-  await chooseStyle(page);
+  await chooseStyle(page, 'All at once');
   await expectSection(page, 'Frame');
   await openSection(page, 'Playback');
   const chip = (name: string) => page.getByRole('button', { name, exact: true });
   const slider = (name: string) => page.getByRole('slider', { name });
 
-  // Playback: the first preset, All at once, at first, with a summary telling
-  // what it plays. Recap: 30 s, less 0.4 s before and 0.3 s after the activities.
+  // Playback: All at once, as picked, with a summary telling what it plays. Recap: its length
+  // from the period, 30 s for two activities on nearby days, home framed.
   const pacing = page.getByTestId('pacing');
   const summary = page.getByTestId('replay-summary');
   await expect(page.getByRole('button', { name: 'Preset: All at once' })).toBeVisible();
   await expect(summary).toHaveText('30 seconds · All at once');
   await pickPreset(page, 'Recap');
   await expect(summary).toHaveText('30 seconds · Recap');
-  await expect(pacing).toHaveText('This video: 2 activities, 14.7 s each.');
+  await expect(pacing).toHaveText(/^This video: .+ at home \(2 activities\)/);
   await pickPreset(page, 'Multiday trip');
   await expect(summary).toHaveText('45 seconds · Multiday trip');
   await expect(pacing).toHaveText(
@@ -1005,9 +1005,15 @@ test('offers Highlight for a single activity, and the other presets for several'
   await useActivities(page);
   await chooseStyle(page);
   await openSection(page, 'Playback');
-  expect(await offered()).toEqual(['All at once', 'Recap', 'Multiday trip', 'Year in review']);
-  await expect(preset('All at once')).toBeVisible();
+  expect(await offered()).toEqual(['Recap', 'All at once', 'Multiday trip']);
+  await expect(preset('Recap')).toBeVisible();
   await page.getByRole('button', { name: /Fine-tune playback/ }).click();
+  await expect(camera.getByRole('button', { name: 'Home, follows trips' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await pickPreset(page, 'All at once');
+  await expect(preset('All at once')).toBeVisible();
   await expect(camera.getByRole('button', { name: 'Zooms out' })).toHaveAttribute(
     'aria-pressed',
     'true',

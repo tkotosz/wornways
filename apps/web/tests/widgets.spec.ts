@@ -208,7 +208,7 @@ test('shows a layout as guides, and arranges the widgets in it', async ({ page, 
   await openOverlay(page);
   // Recap starts in its own layout, its slots shown on the picture.
   const chip = page.getByRole('button', { name: /^Layout: / });
-  await expect(chip).toHaveAccessibleName('Layout: Classic');
+  await expect(chip).toHaveAccessibleName('Layout: Hero');
   await expect(page.locator('.slot.stat')).toHaveCount(4);
   // Guides off hides them, on shows them again.
   const guides = page.getByRole('switch', { name: 'Guides' });

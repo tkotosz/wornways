@@ -1,7 +1,9 @@
-// The year in review, in date order, with a calm camera at one zoom all along:
+// The home camera: activities in date order, from a week to a year or more, with a calm
+// camera at one zoom all along:
 //
 // - Home, where most of the distance starts, is framed; activities that stay in its frame are
-//   drawn a month at a time.
+//   drawn together a month at a time (a week at the most for a selection of a month or less,
+//   finer when there is time for it).
 // - Every other activity (one that leaves home's frame, or starts outside it) is followed on
 //   its own, at the same zoom, the map scrolling under it at a steady pace (a little wider
 //   only when there is so much to follow that the pace would race). Short ones, and virtual
@@ -42,7 +44,7 @@ const FOLLOW_MIN_S = 0.4;
 const BATCH_MIN_S = 0.5;
 /**
  * Seconds at least for a short activity away drawn after a followed one, in its step (see
- * `yearSteps`): long enough to see it drawn.
+ * `homeSteps`): long enough to see it drawn.
  */
 const AFTER_MIN_S = 0.4;
 /** A move between steps: at least this long, and longer the farther it goes. */
@@ -80,6 +82,19 @@ export type HomeGrouping = 'month' | 'week' | 'day' | 'activity';
 /** The groupings home tries, the finest first. */
 const HOME_GROUPINGS: readonly HomeGrouping[] = ['activity', 'day', 'week', 'month'];
 
+/**
+ * A selection whose activities start within this many days is short: home is drawn a week at
+ * a time at the most, and a followed activity's headline is its day.
+ */
+const SHORT_SELECTION_DAYS = 31;
+
+/** Midnight, local time, of the day `ms` falls in. */
+function startOfDay(ms: number): number {
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
 /** Monday of the week `ms` falls in, at midnight, local time. */
 function mondayOf(ms: number): Date {
   const d = new Date(ms);
@@ -102,7 +117,7 @@ function groupKey(startTime: number, k: number, grouping: HomeGrouping): string 
  * short), or one activity followed (the
  * first of `tracks`; the others are short ones drawn alongside, wherever they are).
  */
-export type YearStep = { kind: 'home'; tracks: number[] } | { kind: 'follow'; tracks: number[] };
+export type HomeStep = { kind: 'home'; tracks: number[] } | { kind: 'follow'; tracks: number[] };
 
 const quantile = (sorted: Float64Array, q: number) =>
   sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * (sorted.length - 1))))];
@@ -276,13 +291,13 @@ function shownBox(box: Box, width: number, height: number, closer: number): Box 
  * away shorter than `followMinM` metres do not move the camera. The tracks must be in date
  * order.
  */
-export function yearSteps(
+export function homeSteps(
   tracks: Track[],
   home: Box | null,
   followMinM: number,
   grouping: HomeGrouping = 'month',
-): YearStep[] {
-  const steps: YearStep[] = [];
+): HomeStep[] {
+  const steps: HomeStep[] = [];
   let lastKey = '';
   tracks.forEach((track, k) => {
     const { ends, metres } = shapeOf(track);
@@ -309,7 +324,7 @@ export function yearSteps(
 }
 
 /** Where the camera looks when a step starts and when it ends. */
-function stepEnds(step: YearStep, tracks: Track[], home: Box): [Point, Point] {
+function stepEnds(step: HomeStep, tracks: Track[], home: Box): [Point, Point] {
   const middle = { x: (home.x0 + home.x1) / 2, y: (home.y0 + home.y1) / 2 };
   if (step.kind === 'home') return [middle, middle];
   return shapeOf(tracks[step.tracks[0]]).ends ?? [middle, middle];
@@ -341,9 +356,9 @@ function pullBackSeconds(wider: number, away: number): number {
   return widthsSeconds(Math.max(wider - 1 < NO_MOVE_WIDTHS ? 0 : wider, away));
 }
 
-export type YearPlan = {
+export type HomePlan = {
   timeline: Timeline;
-  steps: YearStep[];
+  steps: HomeStep[];
   /** Home's frame, which sets the zoom; null when no activity has a position. */
   home: Box | null;
   /** How much closer than home's frame the camera is (the camera zoom setting). */
@@ -356,13 +371,13 @@ export type YearPlan = {
 };
 
 /** The year, step by step, in `duration` seconds, for a frame of this size. */
-export function yearReviewPlan(
+export function homePlan(
   tracks: Track[],
   duration: number,
   width: number,
   height: number,
   closer = 1,
-): YearPlan {
+): HomePlan {
   const home = homeBoxOf(tracks);
   const frameW = home ? frameWidth(home, width, height, closer) : 1;
   // Metres per Mercator unit at home's latitude, for the scrolling pace.
@@ -375,7 +390,7 @@ export function yearReviewPlan(
   const build = Math.max(1, duration - LEAD_S - HOLD_S);
   // Home a month at a time, or finer when that leaves each group long enough: the time home
   // gets is what following and moving leave (estimated at the slowest pace).
-  const byMonth = yearSteps(tracks, shown, FOLLOW_MIN_WIDTHS * frameM);
+  const byMonth = homeSteps(tracks, shown, FOLLOW_MIN_WIDTHS * frameM);
   const followEstimate = byMonth.reduce(
     (sum, s) =>
       s.kind === 'follow'
@@ -402,13 +417,20 @@ export function yearReviewPlan(
     : 0;
   const homeTime = Math.max(build * 0.2, build - movesEstimate - followEstimate);
   const homeTracks = byMonth.flatMap((s) => (s.kind === 'home' ? s.tracks : []));
+  // A short selection is never drawn a month at a time: a week is the coarsest, so the
+  // headline can tell the weeks apart.
+  const short =
+    tracks.length > 0 &&
+    tracks[tracks.length - 1].startTime - tracks[0].startTime <= SHORT_SELECTION_DAYS * 86_400_000;
+  const coarsest: HomeGrouping = short ? 'week' : 'month';
+  const groupings = HOME_GROUPINGS.slice(0, HOME_GROUPINGS.indexOf(coarsest) + 1);
   const grouping =
-    HOME_GROUPINGS.find((g) => {
+    groupings.find((g) => {
       const groups = new Set(homeTracks.map((k) => groupKey(tracks[k].startTime, k, g))).size;
       return groups > 0 && homeTime / groups >= HOME_GROUP_MIN_S;
-    }) ?? 'month';
+    }) ?? coarsest;
   const steps =
-    grouping === 'month' ? byMonth : yearSteps(tracks, shown, FOLLOW_MIN_WIDTHS * frameM, grouping);
+    grouping === 'month' ? byMonth : homeSteps(tracks, shown, FOLLOW_MIN_WIDTHS * frameM, grouping);
 
   // The moves before each step (and the pull back to the whole map at the end).
   const moves = steps.map((step, i) => {
@@ -455,7 +477,7 @@ export function yearReviewPlan(
   // there. The others, out of sight, are drawn along with it, as they are not worth waiting
   // for: elsewhere, or virtual, in a game's world.
   const afterS = (k: number) => Math.max(AFTER_MIN_S, lengths[k] / pace);
-  const after = (step: YearStep) => {
+  const after = (step: HomeStep) => {
     const end = shapeOf(tracks[step.tracks[0]]).ends?.[1];
     return step.tracks.slice(1).filter((k) => {
       const start = shapeOf(tracks[k]).ends?.[0];
@@ -463,7 +485,7 @@ export function yearReviewPlan(
       return Math.hypot(start.x - end.x, start.y - end.y) <= (frameW * followWider) / 2;
     });
   };
-  const followStepS = (step: YearStep) =>
+  const followStepS = (step: HomeStep) =>
     followS(step.tracks[0]) + after(step).reduce((sum, k) => sum + afterS(k), 0);
   const followTotal = followed.reduce((sum, s) => sum + followStepS(s), 0);
   const forMonths = Math.max(months.length * BATCH_MIN_S, build - moving - followTotal);
@@ -522,15 +544,22 @@ export function yearReviewPlan(
     label: (t, format: DateFormat) => {
       let i = 0;
       while (i + 1 < steps.length && starts[i + 1] - moves[i + 1] <= t) i++;
-      // The headline keeps home's unit throughout, followed activities too: the month a
-      // trip is in, not its days.
+      // The headline keeps home's unit throughout, followed activities too (the month a trip
+      // is in, not its days), except in a short selection, where a followed activity shows
+      // its own day.
       const first = tracks[steps[i].tracks[0]].startTime;
       if (grouping === 'day' || grouping === 'activity') return dayText(first, format);
+      if (short && steps[i].kind === 'follow') return dayText(first, format);
       if (grouping === 'month') return monthText(first, format);
+      // A week, cut to the days of the selection at its ends.
       const monday = mondayOf(first);
       const sunday = new Date(monday);
       sunday.setDate(sunday.getDate() + 6);
-      return dateSpan(monday.getTime(), sunday.getTime(), format);
+      return dateSpan(
+        Math.max(monday.getTime(), startOfDay(tracks[0].startTime)),
+        Math.min(sunday.getTime(), startOfDay(tracks[tracks.length - 1].startTime)),
+        format,
+      );
     },
   };
   return {
@@ -580,12 +609,7 @@ const smoothstep = (s: number) => s * s * (3 - 2 * s);
  * activity's head while it is drawn, and in the time before each step a move from where the
  * last one left it to where the next one starts. At the end it pulls back to the whole map.
  */
-export function yearReviewCamera(
-  tracks: Track[],
-  plan: YearPlan,
-  view: View,
-  fps: number,
-): CameraPath {
+export function homeCamera(tracks: Track[], plan: HomePlan, view: View, fps: number): CameraPath {
   const { timeline, steps, home } = plan;
   const frames = Math.round(timeline.duration * fps);
   const area = trackArea(view.width, view.height);

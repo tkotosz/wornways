@@ -89,19 +89,17 @@ export const PRESET_LABELS: Record<PresetChoice, string> = {
   recap: 'Recap',
   'all-at-once': 'All at once',
   'multiday-trip': 'Multiday trip',
-  'year-review': 'Year in review',
   highlight: 'Highlight',
   custom: 'Custom',
 };
 
 /** What each preset plays, in a line for its card. */
 export const PRESET_LINES: Record<PresetChoice, string> = {
-  recap: 'Your activities one after another, grouped automatically by day, week or month.',
+  recap:
+    'Your activities in date order: home framed, every ride that leaves it followed, ending on the whole map.',
   'all-at-once': 'Every activity starts together and traces its route at its real pace.',
   'multiday-trip':
     'Each day in turn, with longer days getting more screen time and the camera following the route.',
-  'year-review':
-    'Your year in date order: home a month at a time, and every ride that leaves it followed.',
   highlight: 'A 15-second clip with the camera following the route.',
   custom: 'Your own settings, set under Fine-tune playback.',
 };
@@ -198,7 +196,7 @@ export function withPreset(
 
 /**
  * The adjustments put back as `preset` starts them: its playback, and the widgets, the layout
- * and its other settings (the totals card, and Year in review's pauses) its own again. The
+ * and its other settings (the totals card, and Recap's pauses) its own again. The
  * person's other choices stay: the frame, the units, the map, the privacy trim, the watermark,
  * the end card, and the pauses a preset does not set.
  */

@@ -12,8 +12,9 @@
     <p class="try">Things to try:</p>
     <ul>
       <li>
-        <strong>Recap:</strong> pick All time, keep everything ticked and pick Recap. The weeks play
-        one after another.
+        <strong>Recap:</strong> pick All time, keep everything ticked and pick Recap. The rides and
+        runs around Port de Pollença play in batches, the camera follows the tour around the island,
+        and the video ends on the whole map.
       </li>
       <li>
         <strong>Multiday trip:</strong> set the period to Custom, from 4 May to 8 May 2026, then

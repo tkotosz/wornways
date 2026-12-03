@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { planReplay } from '../../src/replay/plans.ts';
 import { parseSettings } from '../../src/replay/settings.ts';
 import { fitView } from '../../src/replay/view.ts';
-import { yearReviewCamera, yearReviewPlan } from '../../src/replay/year-review.ts';
+import { homeCamera, homePlan } from '../../src/replay/home-camera.ts';
 import { STRIDE, type Track } from '../../src/track/types.ts';
 
 let ids = 0;
@@ -69,7 +69,7 @@ const tour = (date: Date) => track([HOME, [47.9, 19.2]], date);
 
 const byDate = (tracks: Track[]) => [...tracks].sort((a, b) => a.startTime - b.startTime);
 
-describe('yearReviewPlan', () => {
+describe('homePlan', () => {
   it('plays home a month at a time and follows what leaves it', () => {
     const away = [
       // A tour from home far out.
@@ -79,7 +79,7 @@ describe('yearReviewPlan', () => {
       loop(46.0, 14.5, 70, day(8, 16)),
     ];
     const tracks = byDate([...homeYear(), ...away]);
-    const plan = yearReviewPlan(tracks, 60, 1080, 1920);
+    const plan = homePlan(tracks, 60, 1080, 1920);
     const followed = plan.steps.filter((s) => s.kind === 'follow').map((s) => tracks[s.tracks[0]]);
     expect(followed).toEqual(away);
     expect(plan.grouping).toBe('month');
@@ -96,7 +96,7 @@ describe('yearReviewPlan', () => {
   it('heads every step with its month, followed activities too', () => {
     const away = loop(46.0, 14.5, 60, day(8, 15));
     const tracks = byDate([...homeYear(), away]);
-    const plan = yearReviewPlan(tracks, 60, 1080, 1920);
+    const plan = homePlan(tracks, 60, 1080, 1920);
     const window = plan.timeline.windows![tracks.indexOf(away)];
     const label = plan.timeline.label!(window.start + window.duration / 2, 'dmy');
     expect(label).toBe('August 2026');
@@ -106,7 +106,7 @@ describe('yearReviewPlan', () => {
     const short = loop(46.0, 14.5, 2, day(5, 2));
     const virtual = loop(-11.6, 166.9, 40, day(5, 9), 'virtual-ride');
     const tracks = byDate([...homeYear(), short, virtual]);
-    const plan = yearReviewPlan(tracks, 60, 1080, 1920);
+    const plan = homePlan(tracks, 60, 1080, 1920);
     expect(plan.steps.filter((s) => s.kind === 'follow')).toEqual([]);
     // Still drawn, with the step before.
     const drawn = plan.steps.flatMap((s) => s.tracks);
@@ -118,7 +118,7 @@ describe('yearReviewPlan', () => {
     const tracks = byDate(
       [2, 4, 6, 9, 11, 13].map((date) => loop(HOME[0], HOME[1] + date * 0.01, 40, day(4, date))),
     );
-    const plan = yearReviewPlan(tracks, 60, 1080, 1920);
+    const plan = homePlan(tracks, 60, 1080, 1920);
     expect(plan.grouping).toBe('activity');
     expect(plan.steps).toHaveLength(6);
   });
@@ -128,14 +128,14 @@ describe('yearReviewPlan', () => {
     const trips = Array.from({ length: 40 }, (_, i) =>
       loop(44 + (i % 5), 5 + (i % 8), 150, new Date(2026, 0, 4 + i * 7, 8)),
     );
-    const plan = yearReviewPlan(byDate([...homeYear(), ...trips]), 60, 1080, 1920);
+    const plan = homePlan(byDate([...homeYear(), ...trips]), 60, 1080, 1920);
     expect(plan.followWider).toBeGreaterThan(1);
   });
 });
 
-describe('yearReviewCamera', () => {
+describe('homeCamera', () => {
   const fps = 30;
-  const centre = (camera: ReturnType<typeof yearReviewCamera>, f: number) => {
+  const centre = (camera: ReturnType<typeof homeCamera>, f: number) => {
     const area = { x: 1080 * 0.06, y: 1920 * 0.1, w: 1080 * 0.88, h: 1920 * 0.7 };
     return {
       x: (area.x + area.w / 2 - camera.tx[f]) / camera.zoom[f],
@@ -154,9 +154,9 @@ describe('yearReviewCamera', () => {
     ] as [number, number][];
     const trip = stages.slice(1).map((to, i) => track([stages[i], to], day(8, 15 + i)));
     const tracks = byDate([...homeYear(), ...trip]);
-    const plan = yearReviewPlan(tracks, 60, 1080, 1920);
+    const plan = homePlan(tracks, 60, 1080, 1920);
     const view = fitView(tracks, 1080, 1920);
-    const camera = yearReviewCamera(tracks, plan, view, fps);
+    const camera = homeCamera(tracks, plan, view, fps);
     const windows = plan.timeline.windows!;
 
     for (const stage of trip) {
@@ -186,8 +186,8 @@ describe('yearReviewCamera', () => {
     const tracks = byDate([...homeYear(), tour(day(6, 6))]);
     const view = fitView(tracks, 1080, 1920);
     const zooms = (closer: number) => {
-      const plan = yearReviewPlan(tracks, 60, 1080, 1920, closer);
-      const camera = yearReviewCamera(tracks, plan, view, fps);
+      const plan = homePlan(tracks, 60, 1080, 1920, closer);
+      const camera = homeCamera(tracks, plan, view, fps);
       const followed = plan.steps.find((s) => s.kind === 'follow')!.tracks[0];
       const w = plan.timeline.windows![followed];
       return {
@@ -196,7 +196,7 @@ describe('yearReviewCamera', () => {
         following: camera.zoom[Math.round((w.start + w.duration / 2) * fps)],
       };
     };
-    expect(yearReviewPlan(tracks, 60, 1080, 1920).followWider).toBe(1);
+    expect(homePlan(tracks, 60, 1080, 1920).followWider).toBe(1);
     const usual = zooms(1);
     expect(usual.following).toBeCloseTo(usual.home, 3);
     expect(zooms(2).home).toBeCloseTo(usual.home * 2, 1);
@@ -204,8 +204,8 @@ describe('yearReviewCamera', () => {
 
   it('ends on the whole map: pulls back to the base view after the last step and holds it', () => {
     const tracks = byDate([...homeYear(), tour(day(6, 6))]);
-    const plan = yearReviewPlan(tracks, 60, 1080, 1920);
-    const camera = yearReviewCamera(tracks, plan, fitView(tracks, 1080, 1920), fps);
+    const plan = homePlan(tracks, 60, 1080, 1920);
+    const camera = homeCamera(tracks, plan, fitView(tracks, 1080, 1920), fps);
     const last = plan.steps[plan.steps.length - 1];
     const lastEnd = Math.max(
       ...last.tracks.map((k) => {
@@ -233,7 +233,7 @@ describe('yearReviewCamera', () => {
     const evening = loop(47.9, 19.2, 3, new Date(2026, 6, 4, 18));
     const far = loop(46.0, 14.5, 2, new Date(2026, 6, 4, 19));
     const tracks = byDate([...homeYear(), away, evening, far]);
-    const plan = yearReviewPlan(tracks, 60, 1080, 1920);
+    const plan = homePlan(tracks, 60, 1080, 1920);
     const step = plan.steps.find((s) => s.kind === 'follow')!;
     expect(step.tracks).toEqual([away, evening, far].map((t) => tracks.indexOf(t)));
     const windows = plan.timeline.windows!;
@@ -243,19 +243,63 @@ describe('yearReviewCamera', () => {
     expect(along.start).toBeCloseTo(followed.start);
 
     // The camera stays where the followed ride ends until the short ride is drawn.
-    const camera = yearReviewCamera(tracks, plan, fitView(tracks, 1080, 1920), fps);
+    const camera = homeCamera(tracks, plan, fitView(tracks, 1080, 1920), fps);
     const ended = centre(camera, Math.round((followed.start + followed.duration) * fps));
     const drawn = centre(camera, Math.round((after.start + after.duration) * fps) - 1);
     expect(Math.hypot(drawn.x - ended.x, drawn.y - ended.y)).toBeLessThan(1);
   });
 });
 
-describe('the year-review preset', () => {
-  it('plans with the home camera and tells what it plays', () => {
+describe('the recap preset', () => {
+  it('plans a year with the home camera and tells what it plays', () => {
     const tracks = byDate([...homeYear(), tour(day(6, 6))]);
-    const plan = planReplay(tracks, parseSettings({ preset: 'year-review' }));
+    const plan = planReplay(tracks, parseSettings({ preset: 'recap' }));
     expect(plan.camera).toBe('home');
     expect(plan.timeline.duration).toBe(60);
-    expect(plan.year).toEqual({ homeSteps: expect.any(Number), unit: 'month', followed: 1 });
+    expect(plan.lengthFromPeriod).toBe(true);
+    expect(plan.home).toEqual({ homeSteps: expect.any(Number), unit: 'month', followed: 1 });
+  });
+
+  it('takes its length from the period, unless a length is set', () => {
+    const lengthOf = (first: number, last: number, input = {}) => {
+      const tracks = homeYear().filter((t) => {
+        const month = new Date(t.startTime).getMonth() + 1;
+        return month >= first && month <= last;
+      });
+      return planReplay(tracks, parseSettings({ preset: 'recap', ...input })).timeline.duration;
+    };
+    // A month (2 to 26 July), three months (2 May to 26 July: 85 days), half a year or more.
+    expect(lengthOf(7, 7)).toBe(30);
+    expect(lengthOf(5, 7)).toBe(Math.round(30 + (30 * (85 - 31)) / (182 - 31)));
+    expect(lengthOf(1, 7)).toBe(60);
+    expect(lengthOf(1, 12)).toBe(60);
+    // Set, it is exact, also for a month.
+    expect(lengthOf(7, 7, { duration: '45' })).toBe(45);
+    const tracks = homeYear().filter((t) => new Date(t.startTime).getMonth() === 6);
+    expect(
+      planReplay(tracks, parseSettings({ preset: 'recap', duration: '45' })).lengthFromPeriod,
+    ).toBe(false);
+  });
+
+  it('heads a short selection by its weeks, cut to its days, and a trip by its day', () => {
+    // August, two rides a day at home, and a ride far away on Wednesday the 12th.
+    const august: Track[] = [];
+    for (let date = 1; date <= 31; date++)
+      for (const hour of [8, 17])
+        august.push(loop(HOME[0], HOME[1], 40, new Date(2026, 7, date, hour)));
+    const away = loop(46.0, 14.5, 60, new Date(2026, 7, 12, 12));
+    const tracks = byDate([...august, away]);
+    const plan = homePlan(tracks, 30, 1080, 1920);
+    expect(plan.grouping).toBe('week');
+    const windows = plan.timeline.windows!;
+    const headline = (k: number) => plan.timeline.label!(windows[k].start + 0.01, 'dmy');
+    // The first week starts on Monday 27 July, the last one ends on Sunday 6 September.
+    expect(headline(0)).toBe('1–2 Aug 2026');
+    expect(headline(tracks.length - 1)).toBe('31 Aug 2026');
+    expect(headline(tracks.indexOf(away))).toBe('12 Aug 2026');
+    // A week in between, whole.
+    expect(headline(tracks.findIndex((t) => new Date(t.startTime).getDate() === 4))).toBe(
+      '3–9 Aug 2026',
+    );
   });
 });
