@@ -3,7 +3,7 @@
 // the totals card). With no widget picked: the layout, Arrange (the widgets put in its slots)
 // and Guides (its slots shown, on or off); adding a text, a stat or (over the replay) a chart. With one picked, the strip is that widget's: Done lets it go; Edit writes a text's
 // text; Size, Label position (where a value's words are), Label text (what they say), Align
-// (where an activity's name sits in its widget), Unit
+// (where an activity's name or the date sits in its widget), Unit
 // (on or off, for a value that has one), Format (a time, date or clock time) and Color (a
 // chart's) open their sheet; Icon turns a value's icon on or off in place; Remove takes it off
 // the picture. The section's own settings stay in the slot, after the tools. Wide screens
@@ -11,6 +11,7 @@
 // go and says where they are.
 import {
   ALIGNED_METRICS,
+  defaultAlign,
   defaultChartColor,
   hasUnit,
   labelTextOf,
@@ -81,7 +82,7 @@ const labelChip = computed(() =>
 const alignChip = computed(() => {
   const widget = picked.value;
   if (widget?.kind !== 'metric' || !ALIGNED_METRICS.includes(widget.metric)) return null;
-  return ALIGN_NAMES[widget.align ?? 'center'];
+  return ALIGN_NAMES[widget.align ?? defaultAlign(widget.metric)];
 });
 const wordsChip = computed(() => {
   const widget = picked.value;

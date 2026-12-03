@@ -12,7 +12,14 @@ import {
   type ChartKind,
   type ChartProfile,
 } from './charts.ts';
-import { WIDGET_SIZE, defaultLabel, valueLines, type Widget } from './widgets.ts';
+import {
+  ALIGNED_METRICS,
+  WIDGET_SIZE,
+  defaultAlign,
+  defaultLabel,
+  valueLines,
+  type Widget,
+} from './widgets.ts';
 import { fillTabular, tabularWidth } from './tabular.ts';
 import { arrangeInLayout, layoutSlots, type LayoutName } from './layouts.ts';
 import { END_CARD_S, drawEndCard, endCardFrames } from './end-card.ts';
@@ -480,6 +487,27 @@ export function createRenderer(
   /** The first and the last start: the days the activities span. */
   const firstStart = Math.min(...starts);
   const lastStart = Math.max(...starts);
+  /** The date in each date format, as `text` writes it; it has no words. */
+  const dateValue = (text: (format: DateFormat) => string): MetricValue => {
+    const formats: Partial<Record<ValueFormat, MetricText>> = {};
+    for (const format of DATE_FORMATS) {
+      const value = text(format);
+      formats[format] = { value, number: numberOf('date', value), label: '' };
+    }
+    return { ...formats[DATE_FORMATS[0]!]!, name: 'Date', formats };
+  };
+  /**
+   * Every date the video's headline shows, to size the date widget for the longest: one
+   * activity's day, a race's days, else the headline as each activity starts to be drawn.
+   */
+  const dates: MetricValue[] = (() => {
+    if (kind === 'single') return [dateValue((format) => dayText(firstStart, format))];
+    if (timeline.clock) return [dateValue((format) => dateSpan(firstStart, lastStart, format))];
+    const { label, windows } = timeline;
+    if (label && windows)
+      return windows.map((w) => dateValue((format) => label(w.start + 1e-6, format)));
+    return tracks.map((track) => dateValue((format) => dayText(track.startTime, format)));
+  })();
   const replayFrames = Math.round(timeline.duration * fps);
   const pauseFrames = Math.round((options.endPause ?? 0) * fps);
   // The totals card is for several activities only.
@@ -722,13 +750,26 @@ export function createRenderer(
 
   /** Each value widget's line at its widest, in its font. */
   const widestLines = new Map<Widget, number>();
-  /** The longest activity name, in the values' font, for the `activity` value's `widest`. */
+  /**
+   * The values whose text changes length, each with every text it shows: a widget that shows
+   * one is as wide as its longest (see `widestLine`).
+   */
+  const changing = new Map<Metric, MetricValue[]>([
+    ['activity', activityNames],
+    ['date', dates],
+  ]);
+  /** Their longest texts, in the values' font, usual and in each format, for `widest`. */
   ctx.font = fontOf(600, VALUE_SIZE);
-  const longestName = activityNames.reduce(
-    (longest, name) =>
-      ctx.measureText(name.value).width > ctx.measureText(longest).width ? name.value : longest,
-    '',
-  );
+  const longestOf = (texts: string[]) =>
+    texts.reduce((a, b) => (ctx.measureText(b).width > ctx.measureText(a).width ? b : a), '');
+  const widestTexts = new Map<Metric, { usual: string; formats: Map<ValueFormat, string> }>();
+  for (const [metric, values] of changing) {
+    if (!values.length) continue;
+    const formats = new Map<ValueFormat, string>();
+    for (const format of Object.keys(values[0]!.formats ?? {}) as ValueFormat[])
+      formats.set(format, longestOf(values.map((v) => v.formats?.[format]?.value ?? '')));
+    widestTexts.set(metric, { usual: longestOf(values.map((v) => v.value)), formats });
+  }
   /** Each value as it stands at the end of the replay, for laying widgets out. */
   const finalValues = metricValues(timeline.duration, finished());
   const startValues = metricValues(0);
@@ -1159,10 +1200,7 @@ export function createRenderer(
     // started, which stays until the next one starts; the first before any.
     if (oneAtATime) {
       const name = tracks[current]!.name?.trim();
-      if (name) {
-        set('activity', name, 'Activity name', '');
-        texts.get('activity')!.widest = longestName;
-      }
+      if (name) set('activity', name, 'Activity name', '');
     }
 
     // The activities.
@@ -1189,6 +1227,14 @@ export function createRenderer(
         'Moving days',
         days.size === 1 ? 'moving day' : 'moving days',
       );
+    }
+    // A value whose text changes length tells its longest text, usual and in each format.
+    for (const [metric, widest] of widestTexts) {
+      const value = texts.get(metric);
+      if (!value) continue;
+      value.widest = widest.usual;
+      for (const [format, text] of Object.entries(value.formats ?? {}))
+        text.widest = widest.formats.get(format as ValueFormat);
     }
     return texts;
   }
@@ -1273,19 +1319,21 @@ export function createRenderer(
   /**
    * How wide a value widget's line gets, with tabular figures, the context's font set to its
    * value's: at the start, at the end, or now, the widest (a count gains a digit, or loses one);
-   * the activity's name, as wide as the longest name.
+   * the activity's name and the date, as wide as the longest they show.
    */
   function widestLine(widget: Widget & { kind: 'metric' }, line: string): number {
-    // A counter's line with tabular figures; an activity's name, no counter, as plain text.
+    // A counter's line with tabular figures; an activity's name or the date, no counters, as
+    // plain text, as wide as the longest they show.
+    const aligned = ALIGNED_METRICS.includes(widget.metric);
     const width = (text: string) =>
-      widget.metric === 'activity' ? ctx.measureText(text).width : tabularWidth(ctx, text);
+      aligned ? ctx.measureText(text).width : tabularWidth(ctx, text);
     let known = widestLines.get(widget);
     if (known === undefined) {
       known = 0;
-      const shown =
-        widget.metric === 'activity'
-          ? activityNames
-          : [startValues.get(widget.metric), finalValues.get(widget.metric)];
+      const shown = changing.get(widget.metric) ?? [
+        startValues.get(widget.metric),
+        finalValues.get(widget.metric),
+      ];
       for (const value of shown) {
         if (!value) continue;
         const lines = valueLines(value, widget.label, widget.format, widget.labelText, widget.unit);
@@ -1333,18 +1381,19 @@ export function createRenderer(
       const baseline = top + VALUE_SIZE * scale * 0.95;
       // Its digits all as wide, as a counter's are, so the number keeps its width while it
       // counts; the line set from a fixed place after the icon, by its widest, so neither
-      // moves, the unit right after the number. An activity's name is no counter: the
-      // widget is as wide as the longest name, and each name, its icon with it, sits at its
-      // left edge, in its middle or at its right edge (`align`).
+      // moves, the unit right after the number. An activity's name and the date are no
+      // counters: the widget is as wide as the longest text, and each, its icon with it, sits
+      // at its left edge, in its middle or at its right edge (`align`).
       const size = VALUE_SIZE * scale;
       const room = widget.icon ? iconRoom(size) : 0;
       const widest = room + widestLine(widget, line);
       let left = cx - widest / 2;
-      if (widget.metric === 'activity') {
-        // A name: plain text, at the left edge, in the middle or at the right edge.
+      if (ALIGNED_METRICS.includes(widget.metric)) {
+        // A name or a date: plain text, at the left edge, in the middle or at the right edge.
         const shown = room + ctx.measureText(line).width;
-        if (widget.align === 'right') left = cx + widest / 2 - shown;
-        else if (widget.align !== 'left') left = cx - shown / 2;
+        const align = widget.align ?? defaultAlign(widget.metric);
+        if (align === 'right') left = cx + widest / 2 - shown;
+        else if (align === 'center') left = cx - shown / 2;
         if (widget.icon) left = drawIconBefore(ctx, iconOf(widget.metric), left, baseline, size);
         ctx.textAlign = 'left';
         ctx.fillText(line, left, baseline);

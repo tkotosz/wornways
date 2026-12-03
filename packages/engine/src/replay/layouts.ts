@@ -7,7 +7,7 @@
 // frame: a slot keeps its size in pixels against the frame's shorter side, and its place
 // against the edge or middle it hangs from.
 
-import { WIDGET_SIZE, type Widget } from './widgets.ts';
+import { ALIGNED_METRICS, WIDGET_SIZE, defaultAlign, type Widget } from './widgets.ts';
 
 /** A layout over the replay. */
 export type OverlayLayoutName =
@@ -385,6 +385,18 @@ export function arrangeInLayout(
     const size = sized(Math.min(slot.width / w, slot.height / h) * 100);
     const width = (w * size) / 100;
     const x = slot.align === 'left' ? slot.x - slot.width / 2 + width / 2 : slot.x;
+    // A value whose text changes length sits in its widget as its slot is aligned.
+    if (widget.kind === 'metric' && ALIGNED_METRICS.includes(widget.metric)) {
+      const { align: _, ...rest } = widget;
+      const align = slot.align === 'left' ? 'left' : 'center';
+      return {
+        ...rest,
+        ...(align === defaultAlign(widget.metric) ? {} : { align }),
+        x,
+        y: slot.y,
+        size,
+      };
+    }
     return { ...widget, x, y: slot.y, size };
   });
 }

@@ -332,6 +332,13 @@ starting at one place, as the date does in its corner; the middle keeps them cen
 title. It has no words
 and starts with its label off; the totals card does not offer it.
 
+The date over the replay is laid out the same way: as wide as the longest date the video
+shows in its format, each date at the left edge (the usual), in the middle or at the right
+edge (`date:center@x,y`, `date:right@x,y`; in the web app, Align). Arranged in a layout, the
+date and the activity's name take their slot's alignment: left in Classic's corner, in the
+middle in Hero. Neither is a counter, so both are drawn as plain text, without tabular
+figures.
+
 While a video plays, a minimum per activity counts the activities finished so far (the ones
 started until one has), so an activity still under way does not count as the shortest.
 

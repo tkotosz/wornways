@@ -451,8 +451,9 @@ export const SETTINGS: readonly SettingDefinition[] = [
       'per-activity ' +
       'values for several; activity, the name of the activity being drawn, for one activity ' +
       'or activities drawn one at a time (not in groups drawn together, nor a race), as wide ' +
-      'as the longest name, its text in the middle unless :left or :right; the elevation ' +
-      'values need recorded elevation. The average speed ' +
+      'as the longest name, its text in the middle unless :left or :right (the date, as wide ' +
+      'as its longest, at the left unless :center or :right); the elevation values need ' +
+      'recorded elevation. The average speed ' +
       'is over the moving time; speeds are minutes per kilometer when every activity is on ' +
       'foot, else km/h; max-speed is the fastest over 10 s, speed-now the speed over the ' +
       'last 10 s. The sensor values and calories need an activity that recorded them; ' +

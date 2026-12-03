@@ -61,6 +61,7 @@ export {
   LABEL_MODES,
   TEXT_ALIGNS,
   WIDGET_SIZE,
+  defaultAlign,
   defaultLabel,
   hasUnit,
   labelTextOf,

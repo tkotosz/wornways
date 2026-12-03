@@ -115,6 +115,22 @@ describe('arranging in a layout', () => {
     expect(chart).toMatchObject({ x: 50, y: 80.5, size: 250, height: 113 });
   });
 
+  it('aligns the date and the activity name as their slot is aligned', () => {
+    const date: Widget = { kind: 'metric', metric: 'date', label: 'off', x: 1, y: 1, size: 100 };
+    const name: Widget = { ...date, metric: 'activity', align: 'right' };
+    // Classic's big slot is left-aligned, Hero's centered.
+    const [classicDate, classicName] = arrangeInLayout(
+      [date, name],
+      layoutSlots('classic', story),
+      measure,
+    );
+    expect(classicDate).not.toHaveProperty('align');
+    expect(classicName).toMatchObject({ align: 'left' });
+    const [heroDate, heroName] = arrangeInLayout([date, name], layoutSlots('hero', story), measure);
+    expect(heroDate).toMatchObject({ align: 'center' });
+    expect(heroName).not.toHaveProperty('align');
+  });
+
   it('sets a stat against the left of a left-aligned slot', () => {
     const [distance] = arrangeInLayout([stat('distance')], layoutSlots('classic', story), measure);
     // The big slot: 38% wide from 7%; the stat 20% wide at 100%, so its size fits its height.
