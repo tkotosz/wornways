@@ -214,8 +214,24 @@ test.describe('the editor on a phone', () => {
     await expect(sheet).toBeHidden();
     await expect(page.getByRole('button', { name: 'Shape: Square 1:1' })).toBeVisible();
 
-    // A choice alone shows its explanation; the lists of values pick in order.
+    // Playback's strip: the length, the camera and its zoom, then the timing.
     await openSection(page, 'Playback');
+    const chips = await page
+      .locator('.setting-rows')
+      .getByRole('button')
+      .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')!.split(':')[0]));
+    expect(chips).toEqual([
+      'Length',
+      'Camera',
+      'Zoom',
+      'Grouping',
+      'Time share',
+      'Group pace',
+      'Overlap',
+      'Drawing pace',
+    ]);
+
+    // A choice alone shows its explanation; the lists of values pick in order.
     await page.getByRole('button', { name: /^Grouping: / }).click();
     const grouping = page.getByRole('dialog', { name: 'Grouping' });
     await expect(grouping).toContainText('Which activities play together');

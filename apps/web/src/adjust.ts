@@ -27,8 +27,11 @@ import {
 /** What the person changed in the editor, by setting name; the rest keeps its default. */
 export type Adjustments = Record<string, string | boolean>;
 
-/** The panels of Fine-tune playback, in the Playback section. */
-export const PLAYBACK_PANELS: Panel[] = ['timing', 'camera'];
+/**
+ * The panels of Fine-tune playback, in the Playback section, after the video's length: the
+ * camera and its zoom first, then the timing.
+ */
+export const PLAYBACK_PANELS: Panel[] = ['camera', 'timing'];
 
 /**
  * The sections of the editor, in the order things are decided: where the video will be
