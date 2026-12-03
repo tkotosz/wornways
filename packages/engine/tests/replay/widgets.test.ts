@@ -244,7 +244,17 @@ describe("the activity's name", () => {
       'right',
     ]);
     expect(widgetsText(widgets)).toBe('activity:left@20,85;activity@50,10;activity:right@80,85');
-    // Only the activity's name takes an alignment.
+    // The date too, at the left unless set; on the totals card, neither.
+    const dates = parseWidgets('date@1,2;date:center@1,2;date:left@1,2', METRICS);
+    expect(dates.map((w) => (w.kind === 'metric' ? w.align : null))).toEqual([
+      undefined,
+      'center',
+      undefined,
+    ]);
+    expect(widgetsText(dates)).toBe('date@1,2;date:center@1,2;date@1,2');
+    expect(() => parseWidgets('date:center@1,2', TOTALS_FIELDS, { chart: false })).toThrow(
+      'not "center"',
+    );
     expect(() => parseWidgets('distance:left@1,2', METRICS)).toThrow('not "left"');
   });
 });

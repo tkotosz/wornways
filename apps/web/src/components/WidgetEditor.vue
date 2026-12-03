@@ -18,6 +18,7 @@
 // orange rule under it, without the shadow.
 import {
   ALIGNED_METRICS,
+  defaultAlign,
   WIDGET_SIZE,
   chartColors,
   chartIcon,
@@ -32,6 +33,7 @@ import {
   type LayoutName,
   type Metric,
   type MetricValue,
+  type TextAlign,
   type Widget,
 } from '@wornways/engine';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -115,15 +117,27 @@ function textOf(widget: Widget): { above: string; line: string; under: string } 
 }
 
 /**
- * A value whose text changes length (an activity's name), over the replay: its longest text,
- * which sets the widget's width as the video sizes it, and where its text sits in it. Null
- * for any other.
+ * A value whose text changes length (an activity's name, the date), over the replay: its line
+ * with its longest text, in the widget's format and with its words, which sets the widget's
+ * width as the video sizes it, and where its text sits in it. Null for any other.
  */
-function nameOf(widget: Widget): { widest: string; align: string } | null {
+function alignedOf(widget: Widget): { longest: string; align: TextAlign } | null {
   if (props.card || widget.kind !== 'metric' || !ALIGNED_METRICS.includes(widget.metric))
     return null;
-  const widest = props.values.get(widget.metric)?.widest;
-  return widest ? { widest, align: widget.align ?? 'center' } : null;
+  const value = props.values.get(widget.metric);
+  const text = (widget.format && value?.formats?.[widget.format]) || value;
+  if (!value || !text?.widest) return null;
+  const longest = {
+    ...value,
+    ...text,
+    value: text.widest,
+    number: text.widest,
+    formats: undefined,
+  };
+  return {
+    longest: valueLines(longest, widget.label, undefined, widget.labelText, widget.unit).line,
+    align: widget.align ?? defaultAlign(widget.metric),
+  };
 }
 
 /**
@@ -783,12 +797,15 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
         </span>
         <template v-else>
           <span v-if="textOf(widget)!.above" class="words above">{{ textOf(widget)!.above }}</span>
-          <!-- An activity's name: as wide as the longest name (laid in the same place, unseen),
-               the name shown at the left, in the middle or at the right of it. -->
-          <span v-if="nameOf(widget)" class="value named" :class="`align-${nameOf(widget)!.align}`"
+          <!-- An activity's name or the date: as wide as its longest text (laid in the same
+               place, unseen), the one shown at the left, in the middle or at the right of it. -->
+          <span
+            v-if="alignedOf(widget)"
+            class="value aligned"
+            :class="`align-${alignedOf(widget)!.align}`"
             ><span class="longest" aria-hidden="true"
               ><StatIcon v-if="widget.icon" :icon="iconOf(widget.metric)" />{{
-                nameOf(widget)!.widest
+                alignedOf(widget)!.longest
               }}</span
             ><span class="shown"
               ><StatIcon v-if="widget.icon" :icon="iconOf(widget.metric)" />{{
@@ -921,32 +938,33 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
   line-height: 1.1;
 }
 
-/* An activity's name: the longest name and the one shown in the same place, so the longest
-   sets the width, and the one shown sits at its left, in its middle or at its right. */
-.metric .value.named {
+/* An activity's name or the date: the longest text and the one shown in the same place, so
+   the longest sets the width, and the one shown sits at its left, in its middle or at its
+   right. */
+.metric .value.aligned {
   display: grid;
   white-space: nowrap;
-  /* A name is no counter: plain figures, as the video draws it. */
+  /* No counter: plain figures, as the video draws it. */
   font-variant-numeric: normal;
 }
 
-.named > span {
+.aligned > span {
   grid-area: 1 / 1;
 }
 
-.named .longest {
+.aligned .longest {
   visibility: hidden;
 }
 
-.named.align-left .shown {
+.aligned.align-left .shown {
   justify-self: start;
 }
 
-.named.align-center .shown {
+.aligned.align-center .shown {
   justify-self: center;
 }
 
-.named.align-right .shown {
+.aligned.align-right .shown {
   justify-self: end;
 }
 

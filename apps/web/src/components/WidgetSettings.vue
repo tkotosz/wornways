@@ -7,6 +7,7 @@
 import {
   ALIGNED_METRICS,
   CHART_COLORS,
+  defaultAlign,
   TEXT_ALIGNS,
   WIDGET_SIZE,
   chartColors,
@@ -185,8 +186,8 @@ const aligned = computed(
           type="button"
           class="mode"
           role="radio"
-          :aria-checked="(widget.align ?? 'center') === a"
-          @click="set({ align: a === 'center' ? undefined : a })"
+          :aria-checked="(widget.align ?? defaultAlign(widget.metric)) === a"
+          @click="set({ align: a === defaultAlign(widget.metric) ? undefined : a })"
         >
           <span>{{ ALIGN_NAMES[a] }}</span>
         </button>

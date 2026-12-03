@@ -130,8 +130,12 @@ export const SINGLE_ONLY = [
  */
 export const ONE_AT_A_TIME = ['activity'] as const satisfies readonly Metric[];
 
-/** A value's text: its number with the unit, its number alone, and its words. */
-export type MetricText = { value: string; number: string; label: string };
+/**
+ * A value's text: its number with the unit, its number alone, and its words; for a value whose
+ * text changes length as the video plays (an activity's name, the date), its longest text, so
+ * a widget can keep the size it needs all along.
+ */
+export type MetricText = { value: string; number: string; label: string; widest?: string };
 
 /** The values written without a unit: counts, dates and clock times. */
 const UNITLESS: readonly Metric[] = [
@@ -160,9 +164,4 @@ export const numberOf = (metric: Metric, value: string): string =>
 export type MetricValue = MetricText & {
   name: string;
   formats?: Partial<Record<ValueFormat, MetricText>>;
-  /**
-   * For a value whose text changes length as the video plays (an activity's name): its
-   * longest text, so a widget can keep the size it needs all along.
-   */
-  widest?: string;
 };

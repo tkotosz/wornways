@@ -376,9 +376,13 @@ test('offers the name of the activity being drawn only where they are drawn one 
   await stats.getByRole('button', { name: 'Done' }).click();
   await expect(stats).toBeHidden();
 
-  // A multiday trip follows one activity after another: its name can go on the picture.
+  // A multiday trip follows one activity after another: its name can go on the picture. Its
+  // date, in Hero's middle slot, is centered.
   await pickPreset(page, 'Multiday trip');
   stats = await addStat();
+  await expect(
+    page.locator('[data-widget]').filter({ hasText: /2026/ }).locator('.aligned.align-center'),
+  ).toHaveCount(1);
   await stats.getByRole('button', { name: /Activity name$/ }).click();
   await expect(stats).toBeHidden();
   const name = page.locator('[data-widget]').last();
@@ -390,10 +394,10 @@ test('offers the name of the activity being drawn only where they are drawn one 
   const box = (await name.boundingBox())!;
   expect(box.width).toBeLessThanOrEqual(picture.width * 0.9);
   expect(box.x + box.width / 2).toBeCloseTo(picture.x + picture.width / 2, -1);
-  await expect(name.locator('.named.align-center')).toHaveCount(1);
+  await expect(name.locator('.aligned.align-center')).toHaveCount(1);
   await page
     .getByRole('dialog', { name: 'Activity name' })
     .getByRole('radio', { name: 'Left' })
     .click();
-  await expect(name.locator('.named.align-left')).toHaveCount(1);
+  await expect(name.locator('.aligned.align-left')).toHaveCount(1);
 });

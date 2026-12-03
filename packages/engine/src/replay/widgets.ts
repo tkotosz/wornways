@@ -30,13 +30,19 @@ export const LABEL_MODES: readonly LabelMode[] = ['off', 'before', 'after', 'abo
 
 /**
  * Where a value whose text changes length sits in its widget, which is as wide as its longest
- * text: at the left edge, in the middle (the usual) or at the right edge. Only the activity's
- * name takes it; a counting number keeps its place by its own widest line.
+ * text: at the left edge, in the middle or at the right edge. Only the activity's name and the
+ * date take it; a counting number keeps its place by its own widest line.
  */
 export type TextAlign = 'left' | 'center' | 'right';
 export const TEXT_ALIGNS: readonly TextAlign[] = ['left', 'center', 'right'];
-/** The values that take an alignment. */
-export const ALIGNED_METRICS: readonly Metric[] = ['activity'];
+/** The values that take an alignment, over the replay (not on the totals card). */
+export const ALIGNED_METRICS: readonly Metric[] = ['activity', 'date'];
+
+/**
+ * Where a value that takes an alignment sits unless set: the date at the left edge, as it
+ * always did, the activity's name in the middle. A layout slot sets it as the slot is aligned.
+ */
+export const defaultAlign = (metric: Metric): TextAlign => (metric === 'date' ? 'left' : 'center');
 
 export type Widget = { x: number; y: number; size: number } & (
   | { kind: 'text'; text: string | null }
@@ -52,7 +58,7 @@ export type Widget = { x: number; y: number; size: number } & (
       icon?: boolean;
       /** How a time, date or clock time is written; left out, the value's usual way. */
       format?: ValueFormat;
-      /** Where its text sits in the widget (see `TextAlign`); left out, in the middle. */
+      /** Where its text sits in the widget (see `TextAlign`); left out, `defaultAlign`. */
       align?: TextAlign;
     }
   | {
@@ -175,7 +181,7 @@ export function parseWidgets(
       // in any order.
       const modes = LABEL_MODES;
       const formats = formatsOf(name as Metric);
-      const aligns = ALIGNED_METRICS.includes(name as Metric) ? TEXT_ALIGNS : [];
+      const aligns = chart && ALIGNED_METRICS.includes(name as Metric) ? TEXT_ALIGNS : [];
       const takes = [
         `the label mode ${modes.join(', ')}`,
         'its words in double quotes',
@@ -264,7 +270,7 @@ export function parseWidgets(
         ...(noUnit ? { unit: false } : {}),
         ...(icon ? { icon: true } : {}),
         ...(format ? { format } : {}),
-        ...(align && align !== 'center' ? { align } : {}),
+        ...(align && align !== defaultAlign(name as Metric) ? { align } : {}),
         x,
         y,
         size,
@@ -306,7 +312,8 @@ export function widgetsText(widgets: Widget[], { card = false }: { card?: boolea
         if (widget.icon) text += ':icon';
         if (widget.format && widget.format !== defaultFormat(widget.metric, card))
           text += `:${widget.format}`;
-        if (widget.align && widget.align !== 'center') text += `:${widget.align}`;
+        if (widget.align && widget.align !== defaultAlign(widget.metric))
+          text += `:${widget.align}`;
       }
       const height = widget.kind === 'chart' ? widget.height : undefined;
       const size =
