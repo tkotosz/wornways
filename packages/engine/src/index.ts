@@ -57,7 +57,9 @@ export {
   type Renderer,
 } from './replay/render.ts';
 export {
+  ALIGNED_METRICS,
   LABEL_MODES,
+  TEXT_ALIGNS,
   WIDGET_SIZE,
   defaultLabel,
   hasUnit,
@@ -67,6 +69,7 @@ export {
   widgetName,
   widgetsText,
   type LabelMode,
+  type TextAlign,
   type Widget,
 } from './replay/widgets.ts';
 export {

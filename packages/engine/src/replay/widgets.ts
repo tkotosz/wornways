@@ -5,7 +5,7 @@
 // its place while its value grows and shrinks during the replay. They are drawn in order,
 // the last on top.
 //
-// As text, a list is "name[:"text"|:label][:"words"][:nounit][:icon][:format]@x,y[,size]" items
+// As text, a list is "name[:"text"|:label][:"words"][:nounit][:icon][:format][:align]@x,y[,size]" items
 // separated by ";", e.g. `text:"Mallorca"@50,8;distance:above:"so far"@20,88;moving:after:hm@50,70`.
 // A text widget without its own text shows the video's title; a value without a label mode
 // shows its words where that value usually does (`defaultLabel`), without words of its own
@@ -28,6 +28,16 @@ import type { Metric, MetricValue } from './metrics.ts';
 export type LabelMode = 'off' | 'before' | 'after' | 'above' | 'under';
 export const LABEL_MODES: readonly LabelMode[] = ['off', 'before', 'after', 'above', 'under'];
 
+/**
+ * Where a value whose text changes length sits in its widget, which is as wide as its longest
+ * text: at the left edge, in the middle (the usual) or at the right edge. Only the activity's
+ * name takes it; a counting number keeps its place by its own widest line.
+ */
+export type TextAlign = 'left' | 'center' | 'right';
+export const TEXT_ALIGNS: readonly TextAlign[] = ['left', 'center', 'right'];
+/** The values that take an alignment. */
+export const ALIGNED_METRICS: readonly Metric[] = ['activity'];
+
 export type Widget = { x: number; y: number; size: number } & (
   | { kind: 'text'; text: string | null }
   | {
@@ -42,6 +52,8 @@ export type Widget = { x: number; y: number; size: number } & (
       icon?: boolean;
       /** How a time, date or clock time is written; left out, the value's usual way. */
       format?: ValueFormat;
+      /** Where its text sits in the widget (see `TextAlign`); left out, in the middle. */
+      align?: TextAlign;
     }
   | {
       kind: 'chart';
@@ -58,9 +70,12 @@ export type Widget = { x: number; y: number; size: number } & (
     }
 );
 
-/** The label mode a value starts with: its words under it; the date, which has none, off. */
+/**
+ * The label mode a value starts with: its words under it; the date and the activity's name,
+ * which have none, off.
+ */
 export function defaultLabel(metric: Metric): LabelMode {
-  return metric === 'date' ? 'off' : 'under';
+  return metric === 'date' || metric === 'activity' ? 'off' : 'under';
 }
 
 /** Whether a value has a unit to leave out, in `format`: "1,147 km" has, "25" has not. */
@@ -154,17 +169,20 @@ export function parseWidgets(
     let chartColor: ChartColor | null = null;
     let icon = false;
     let format: ValueFormat | null = null;
+    let align: TextAlign | null = null;
     if (text[i] === ':' && metrics.includes(name)) {
       // A value's label mode, its words in double quotes, nounit and its format, each once,
       // in any order.
       const modes = LABEL_MODES;
       const formats = formatsOf(name as Metric);
+      const aligns = ALIGNED_METRICS.includes(name as Metric) ? TEXT_ALIGNS : [];
       const takes = [
         `the label mode ${modes.join(', ')}`,
         'its words in double quotes',
         'nounit',
         'icon',
         ...(formats.length ? [`the format ${formats.join(', ')}`] : []),
+        ...(aligns.length ? [`the alignment ${aligns.join(', ')}`] : []),
       ];
       while (text[i] === ':') {
         i++;
@@ -180,6 +198,7 @@ export function parseWidgets(
         else if (token === 'icon' && !icon) icon = true;
         else if (format === null && formats.includes(token as ValueFormat))
           format = token as ValueFormat;
+        else if (align === null && aligns.includes(token as TextAlign)) align = token as TextAlign;
         else fail(`"${name}" takes ${takes.join(', ')}, not "${token}"`);
       }
     } else if (text[i] === ':' && chart && CHART_KINDS.some((kind) => name === `${kind}-chart`)) {
@@ -245,6 +264,7 @@ export function parseWidgets(
         ...(noUnit ? { unit: false } : {}),
         ...(icon ? { icon: true } : {}),
         ...(format ? { format } : {}),
+        ...(align && align !== 'center' ? { align } : {}),
         x,
         y,
         size,
@@ -286,6 +306,7 @@ export function widgetsText(widgets: Widget[], { card = false }: { card?: boolea
         if (widget.icon) text += ':icon';
         if (widget.format && widget.format !== defaultFormat(widget.metric, card))
           text += `:${widget.format}`;
+        if (widget.align && widget.align !== 'center') text += `:${widget.align}`;
       }
       const height = widget.kind === 'chart' ? widget.height : undefined;
       const size =

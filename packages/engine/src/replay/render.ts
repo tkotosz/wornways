@@ -52,7 +52,7 @@ import {
 } from './formats.ts';
 import { composeHeat, createHeatRamp, decodeHeat, heatStyle, saturationFromHeat } from './heat.ts';
 import { projectTrack, type Projected, type SensorSums } from './project.ts';
-import type { Timeline } from './timeline.ts';
+import { drawsOneAtATime, type Timeline } from './timeline.ts';
 import type { SensorChannel, Track } from '../track/types.ts';
 import { fitView, type View } from './view.ts';
 
@@ -462,6 +462,15 @@ export function createRenderer(
         : options.byDay
           ? 'days'
           : 'groups';
+  /** Whether the activities are drawn one at a time, so the one being drawn can be named. */
+  const oneAtATime = tracks.length === 1 || drawsOneAtATime(timeline);
+  /** Each activity's name as the `activity` value shows it, to size its widget for the longest. */
+  const activityNames: MetricValue[] = oneAtATime
+    ? tracks.flatMap((track) => {
+        const name = track.name?.trim();
+        return name ? [{ value: name, number: name, name: 'Activity name', label: '' }] : [];
+      })
+    : [];
   const unit = Math.min(W, H) / 1080; // scales strokes and type with the output size
   const withCalories = tracks.some((track) => track.calories !== undefined);
   // Pace is in minutes per kilometer only when every activity is on foot.
@@ -713,6 +722,13 @@ export function createRenderer(
 
   /** Each value widget's line at its widest, in its font. */
   const widestLines = new Map<Widget, number>();
+  /** The longest activity name, in the values' font, for the `activity` value's `widest`. */
+  ctx.font = fontOf(600, VALUE_SIZE);
+  const longestName = activityNames.reduce(
+    (longest, name) =>
+      ctx.measureText(name.value).width > ctx.measureText(longest).width ? name.value : longest,
+    '',
+  );
   /** Each value as it stands at the end of the replay, for laying widgets out. */
   const finalValues = metricValues(timeline.duration, finished());
   const startValues = metricValues(0);
@@ -956,7 +972,9 @@ export function createRenderer(
     let lastDay = -Infinity;
     /** The start of the last activity started so far. */
     let latest = state[0]!.start;
-    for (const tr of state) {
+    /** The last activity started so far, by its place in the tracks; 0 before any. */
+    let current = 0;
+    for (const [k, tr] of state.entries()) {
       if (!tr.done) moving++;
       if (!tr.started) continue;
       started++;
@@ -973,6 +991,7 @@ export function createRenderer(
       firstDay = Math.min(firstDay, tr.day);
       lastDay = Math.max(lastDay, tr.day);
       latest = tr.start;
+      current = k;
     }
     const lastSecond = (track: Track) => track.points[track.points.length - 1];
     /** Each activity's recorded time so far. */
@@ -1136,6 +1155,16 @@ export function createRenderer(
       set('calories', `${wholeNumber(kcal)} kcal`, total('Calories'));
     }
 
+    // The activity being drawn, by its name, where they are drawn one at a time: the last one
+    // started, which stays until the next one starts; the first before any.
+    if (oneAtATime) {
+      const name = tracks[current]!.name?.trim();
+      if (name) {
+        set('activity', name, 'Activity name', '');
+        texts.get('activity')!.widest = longestName;
+      }
+    }
+
     // The activities.
     /** The date in each date format; it has no words. */
     const setDate = (text: (format: DateFormat) => string) =>
@@ -1243,21 +1272,28 @@ export function createRenderer(
 
   /**
    * How wide a value widget's line gets, with tabular figures, the context's font set to its
-   * value's: at the start, at the end, or now, the widest (a count gains a digit, or loses one).
+   * value's: at the start, at the end, or now, the widest (a count gains a digit, or loses one);
+   * the activity's name, as wide as the longest name.
    */
   function widestLine(widget: Widget & { kind: 'metric' }, line: string): number {
+    // A counter's line with tabular figures; an activity's name, no counter, as plain text.
+    const width = (text: string) =>
+      widget.metric === 'activity' ? ctx.measureText(text).width : tabularWidth(ctx, text);
     let known = widestLines.get(widget);
     if (known === undefined) {
       known = 0;
-      for (const values of [startValues, finalValues]) {
-        const value = values.get(widget.metric);
+      const shown =
+        widget.metric === 'activity'
+          ? activityNames
+          : [startValues.get(widget.metric), finalValues.get(widget.metric)];
+      for (const value of shown) {
         if (!value) continue;
         const lines = valueLines(value, widget.label, widget.format, widget.labelText, widget.unit);
-        known = Math.max(known, tabularWidth(ctx, lines.line));
+        known = Math.max(known, width(lines.line));
       }
       widestLines.set(widget, known);
     }
-    return Math.max(known, tabularWidth(ctx, line));
+    return Math.max(known, width(line));
   }
 
   /**
@@ -1297,12 +1333,26 @@ export function createRenderer(
       const baseline = top + VALUE_SIZE * scale * 0.95;
       // Its digits all as wide, as a counter's are, so the number keeps its width while it
       // counts; the line set from a fixed place after the icon, by its widest, so neither
-      // moves, the unit right after the number.
+      // moves, the unit right after the number. An activity's name is no counter: the
+      // widget is as wide as the longest name, and each name, its icon with it, sits at its
+      // left edge, in its middle or at its right edge (`align`).
       const size = VALUE_SIZE * scale;
       const room = widget.icon ? iconRoom(size) : 0;
-      let left = cx - (room + widestLine(widget, line)) / 2;
-      if (widget.icon) left = drawIconBefore(ctx, iconOf(widget.metric), left, baseline, size);
-      fillTabular(ctx, line, left, baseline);
+      const widest = room + widestLine(widget, line);
+      let left = cx - widest / 2;
+      if (widget.metric === 'activity') {
+        // A name: plain text, at the left edge, in the middle or at the right edge.
+        const shown = room + ctx.measureText(line).width;
+        if (widget.align === 'right') left = cx + widest / 2 - shown;
+        else if (widget.align !== 'left') left = cx - shown / 2;
+        if (widget.icon) left = drawIconBefore(ctx, iconOf(widget.metric), left, baseline, size);
+        ctx.textAlign = 'left';
+        ctx.fillText(line, left, baseline);
+        ctx.textAlign = 'center';
+      } else {
+        if (widget.icon) left = drawIconBefore(ctx, iconOf(widget.metric), left, baseline, size);
+        fillTabular(ctx, line, left, baseline);
+      }
       if (under) {
         ctx.font = fontOf(400, LABEL_SIZE * scale);
         ctx.fillStyle = 'rgba(255, 255, 255, 0.66)';

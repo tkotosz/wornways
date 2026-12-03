@@ -2,13 +2,15 @@
 // The chips for arranging widgets, in the strip under the picture (Overlay, and Ending with
 // the totals card). With no widget picked: the layout, Arrange (the widgets put in its slots)
 // and Guides (its slots shown, on or off); adding a text, a stat or (over the replay) a chart. With one picked, the strip is that widget's: Done lets it go; Edit writes a text's
-// text; Size, Label position (where a value's words are), Label text (what they say), Unit
+// text; Size, Label position (where a value's words are), Label text (what they say), Align
+// (where an activity's name sits in its widget), Unit
 // (on or off, for a value that has one), Format (a time, date or clock time) and Color (a
 // chart's) open their sheet; Icon turns a value's icon on or off in place; Remove takes it off
 // the picture. The section's own settings stay in the slot, after the tools. Wide screens
 // (`beside`): a picked widget's settings open beside the picture, so the strip only lets it
 // go and says where they are.
 import {
+  ALIGNED_METRICS,
   defaultChartColor,
   hasUnit,
   labelTextOf,
@@ -18,6 +20,7 @@ import {
 } from '@wornways/engine';
 import { computed } from 'vue';
 import {
+  ALIGN_NAMES,
   COLOR_NAMES,
   FORMAT_NAMES,
   LABEL_MODE_NAMES,
@@ -74,6 +77,12 @@ const sizeChip = computed(() => {
 const labelChip = computed(() =>
   picked.value?.kind === 'metric' ? LABEL_MODE_NAMES[picked.value.label] : '',
 );
+/** The picked value's alignment, for one that takes it (an activity's name); else none. */
+const alignChip = computed(() => {
+  const widget = picked.value;
+  if (widget?.kind !== 'metric' || !ALIGNED_METRICS.includes(widget.metric)) return null;
+  return ALIGN_NAMES[widget.align ?? 'center'];
+});
 const wordsChip = computed(() => {
   const widget = picked.value;
   if (widget?.kind !== 'metric') return '';
@@ -138,6 +147,17 @@ const format = computed(() => (picked.value ? formatOf(picked.value, props.card)
     >
       <span>Label position</span>
       <span class="value">{{ labelChip }}</span>
+    </button>
+    <button
+      v-if="alignChip !== null"
+      type="button"
+      class="setting-row"
+      :aria-label="`Align: ${alignChip}`"
+      aria-haspopup="dialog"
+      @click="emit('open', selected, 'align')"
+    >
+      <span>Align</span>
+      <span class="value">{{ alignChip }}</span>
     </button>
     <button
       v-if="picked.kind === 'metric'"

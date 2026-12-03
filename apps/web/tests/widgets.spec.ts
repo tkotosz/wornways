@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { offlineMap } from './offline-map.ts';
-import { openDemo, openMode, openSection } from './popups.ts';
+import { openDemo, openMode, openSection, pickPreset } from './popups.ts';
 
 // A laptop's window: the preview fits under the top bar, so it is large enough to arrange on.
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -354,4 +354,46 @@ test('lines a moving widget up with the edges of the others, with a line', async
   expect(Math.min(...edges.map((edge) => Math.abs(edge - (at.x + at.width / 2))))).toBeLessThan(
     1.5,
   );
+});
+
+test('offers the name of the activity being drawn only where they are drawn one at a time', async ({
+  page,
+  context,
+}) => {
+  page.setDefaultTimeout(15_000);
+  await offlineMap(context);
+  const addStat = async () => {
+    await openSection(page, 'Overlay');
+    await page.getByRole('button', { name: 'Add a stat' }).click();
+    return page.getByRole('dialog', { name: 'Stats' });
+  };
+
+  // Recap draws home a batch at a time: no name to show.
+  await openDemo(page, 'Recap');
+  let stats = await addStat();
+  await expect(stats.getByRole('button', { name: / Moving days$/ })).toBeVisible();
+  await expect(stats.getByRole('button', { name: /Activity name$/ })).toHaveCount(0);
+  await stats.getByRole('button', { name: 'Done' }).click();
+  await expect(stats).toBeHidden();
+
+  // A multiday trip follows one activity after another: its name can go on the picture.
+  await pickPreset(page, 'Multiday trip');
+  stats = await addStat();
+  await stats.getByRole('button', { name: /Activity name$/ }).click();
+  await expect(stats).toBeHidden();
+  const name = page.locator('[data-widget]').last();
+  await expect(name).not.toBeEmpty();
+
+  // It comes in the middle, its box as wide as the longest name, which fits across the
+  // picture; Align sets the name at its left edge.
+  const picture = (await page.getByTestId('preview').getByRole('img').boundingBox())!;
+  const box = (await name.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(picture.width * 0.9);
+  expect(box.x + box.width / 2).toBeCloseTo(picture.x + picture.width / 2, -1);
+  await expect(name.locator('.named.align-center')).toHaveCount(1);
+  await page
+    .getByRole('dialog', { name: 'Activity name' })
+    .getByRole('radio', { name: 'Left' })
+    .click();
+  await expect(name.locator('.named.align-left')).toHaveCount(1);
 });

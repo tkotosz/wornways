@@ -113,6 +113,7 @@ describe('labels', () => {
     expect(defaultLabel('climb')).toBe('under');
     expect(defaultLabel('avg-heart-rate')).toBe('under');
     expect(defaultLabel('date')).toBe('off');
+    expect(defaultLabel('activity')).toBe('off');
   });
 
   it('put the words before, after, above or under the value, or leave them out', () => {
@@ -165,6 +166,7 @@ describe('labels', () => {
     expect(iconOf('max-distance')).toBe('road');
     expect(iconOf('avg-power')).toBe('bolt');
     expect(iconOf('time-of-day')).toBe('clock');
+    expect(iconOf('activity')).toBe('flag');
     expect(iconOf('min-time')).toBe('stopwatch');
     expect(iconOf('moving-days')).toBe('calendar');
   });
@@ -220,5 +222,29 @@ describe('labels', () => {
       'off',
     ]);
     expect(widgetsText(card, { card: true })).toBe(text2);
+  });
+});
+
+describe("the activity's name", () => {
+  it('is a value over the replay, never on the totals card', () => {
+    expect(parseWidgets('activity@50,20', METRICS)).toEqual([
+      { kind: 'metric', metric: 'activity', label: 'off', x: 50, y: 20, size: 100 },
+    ]);
+    expect(TOTALS_FIELDS).not.toContain('activity');
+  });
+
+  it('sits left, in the middle (the usual, not written) or right in its widget', () => {
+    const widgets = parseWidgets(
+      'activity:left@20,85;activity:center@50,10;activity:right@80,85',
+      METRICS,
+    );
+    expect(widgets.map((w) => (w.kind === 'metric' ? w.align : null))).toEqual([
+      'left',
+      undefined,
+      'right',
+    ]);
+    expect(widgetsText(widgets)).toBe('activity:left@20,85;activity@50,10;activity:right@80,85');
+    // Only the activity's name takes an alignment.
+    expect(() => parseWidgets('distance:left@1,2', METRICS)).toThrow('not "left"');
   });
 });

@@ -13,6 +13,7 @@ import {
   type ChartKind,
   type CardLayoutName,
   type LabelMode,
+  type TextAlign,
   type OverlayLayoutName,
   type Metric,
   type MetricValue,
@@ -486,6 +487,7 @@ const METRIC_NAMES: Partial<Record<Metric, string>> = {
   count: 'Activities',
   days: 'Days',
   'moving-days': 'Moving days',
+  activity: 'Activity name',
 };
 /** A value's name: the one the video gives it, else its usual one. */
 export const metricName = (metric: Metric, values?: Map<Metric, MetricValue>) =>
@@ -528,7 +530,7 @@ export const METRIC_GROUPS: { name: string; metrics: Metric[] }[] = [
     metrics: ['avg-temperature', 'min-temperature', 'max-temperature', 'temperature-now'],
   },
   { name: 'Calories', metrics: ['calories', 'avg-calories', 'max-calories', 'min-calories'] },
-  { name: 'Activities', metrics: ['count', 'days', 'moving-days', 'date'] },
+  { name: 'Activities', metrics: ['count', 'days', 'moving-days', 'date', 'activity'] },
 ];
 
 /** How a value's label modes are named: in the strip's chip and its sheet. */
@@ -540,8 +542,15 @@ export const LABEL_MODE_NAMES: Record<LabelMode, string> = {
   under: 'Under',
 };
 
+/** How a value's alignment in its widget is named: in the strip's chip and its sheet. */
+export const ALIGN_NAMES: Record<TextAlign, string> = {
+  left: 'Left',
+  center: 'Center',
+  right: 'Right',
+};
+
 /** A part of a widget's settings that a chip of the strip opens on its own. */
-export type WidgetPart = 'size' | 'label' | 'words' | 'unit' | 'format' | 'color';
+export type WidgetPart = 'size' | 'label' | 'words' | 'unit' | 'format' | 'color' | 'align';
 /** Each part's name, as its chip and its sheet say it. */
 export const WIDGET_PART_NAMES: Record<WidgetPart, string> = {
   size: 'Size',
@@ -550,6 +559,7 @@ export const WIDGET_PART_NAMES: Record<WidgetPart, string> = {
   unit: 'Unit',
   format: 'Format',
   color: 'Color',
+  align: 'Align',
 };
 
 /** The names of the colors a chart can take. */

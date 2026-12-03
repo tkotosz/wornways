@@ -27,6 +27,7 @@ import {
 } from './formats.ts';
 import {
   METRICS,
+  ONE_AT_A_TIME,
   SINGLE_ONLY,
   numberOf,
   type Metric,
@@ -64,10 +65,15 @@ export const totalsCardFrames = (fps: number) => Math.round(TOTALS_CARD_S * fps)
  * it that say what it is: "312 / km in total", "62.5 / km avg per ride", "178 / bpm max heart
  * rate".
  */
-export type TotalsField = Exclude<Metric, (typeof SINGLE_ONLY)[number]>;
+export type TotalsField = Exclude<
+  Metric,
+  (typeof SINGLE_ONLY)[number] | (typeof ONE_AT_A_TIME)[number]
+>;
 /** Every value of the totals card, in the order the settings list them. */
 export const TOTALS_FIELDS: readonly TotalsField[] = METRICS.filter(
-  (metric): metric is TotalsField => !(SINGLE_ONLY as readonly Metric[]).includes(metric),
+  (metric): metric is TotalsField =>
+    !(SINGLE_ONLY as readonly Metric[]).includes(metric) &&
+    !(ONE_AT_A_TIME as readonly Metric[]).includes(metric),
 );
 /** The values the totals card shows unless told otherwise, in this order. */
 export const AUTOMATIC_TOTALS: readonly TotalsField[] = ['count', 'distance', 'moving', 'climb'];

@@ -17,6 +17,7 @@
 // With `card`, the widgets are the totals card's: drawn at the card's sizes, a text with the
 // orange rule under it, without the shadow.
 import {
+  ALIGNED_METRICS,
   WIDGET_SIZE,
   chartColors,
   chartIcon,
@@ -94,6 +95,12 @@ const shown = computed(() =>
 const unit = computed(
   () => (Math.min(props.size.width, props.size.height) / 1080 / props.size.width) * 100,
 );
+/**
+ * A frame pixel of the engine's in its own pixels: 1 for a frame 1080 pixels on its shorter
+ * side. The letters take the optical size the video draws them at, their size in its pixels
+ * (Inter draws small sizes wider), not the smaller one they have on the page.
+ */
+const scale = computed(() => Math.min(props.size.width, props.size.height) / 1080);
 
 /** The text a widget shows: its line and the words above and under it; nothing for the chart. */
 function textOf(widget: Widget): { above: string; line: string; under: string } | null {
@@ -105,6 +112,18 @@ function textOf(widget: Widget): { above: string; line: string; under: string } 
       : { above: '', line: '…', under: widgetLabel(widget, props.values) };
   }
   return null;
+}
+
+/**
+ * A value whose text changes length (an activity's name), over the replay: its longest text,
+ * which sets the widget's width as the video sizes it, and where its text sits in it. Null
+ * for any other.
+ */
+function nameOf(widget: Widget): { widest: string; align: string } | null {
+  if (props.card || widget.kind !== 'metric' || !ALIGNED_METRICS.includes(widget.metric))
+    return null;
+  const widest = props.values.get(widget.metric)?.widest;
+  return widest ? { widest, align: widget.align ?? 'center' } : null;
 }
 
 /**
@@ -675,7 +694,7 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
     ref="layer"
     class="layer"
     :class="{ card }"
-    :style="{ '--unit': unit }"
+    :style="{ '--unit': unit, '--scale': scale }"
     @pointerdown="touch"
     @contextmenu.prevent
   >
@@ -764,7 +783,20 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
         </span>
         <template v-else>
           <span v-if="textOf(widget)!.above" class="words above">{{ textOf(widget)!.above }}</span>
-          <span class="value"
+          <!-- An activity's name: as wide as the longest name (laid in the same place, unseen),
+               the name shown at the left, in the middle or at the right of it. -->
+          <span v-if="nameOf(widget)" class="value named" :class="`align-${nameOf(widget)!.align}`"
+            ><span class="longest" aria-hidden="true"
+              ><StatIcon v-if="widget.icon" :icon="iconOf(widget.metric)" />{{
+                nameOf(widget)!.widest
+              }}</span
+            ><span class="shown"
+              ><StatIcon v-if="widget.icon" :icon="iconOf(widget.metric)" />{{
+                textOf(widget)!.line
+              }}</span
+            ></span
+          >
+          <span v-else class="value"
             ><StatIcon v-if="widget.icon" :icon="iconOf(widget.metric)" />{{
               textOf(widget)!.line
             }}</span
@@ -876,6 +908,7 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
 
 .text {
   font-size: calc(var(--unit) * 44 * var(--size) * 1cqw);
+  font-variation-settings: 'opsz' clamp(14, calc(44 * var(--size) * var(--scale)), 32);
   line-height: 1.27;
 }
 
@@ -884,13 +917,44 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
   /* Its digits all as wide, as the video draws them. */
   font-variant-numeric: tabular-nums;
   font-size: calc(var(--unit) * 52 * var(--size) * 1cqw);
+  font-variation-settings: 'opsz' clamp(14, calc(52 * var(--size) * var(--scale)), 32);
   line-height: 1.1;
+}
+
+/* An activity's name: the longest name and the one shown in the same place, so the longest
+   sets the width, and the one shown sits at its left, in its middle or at its right. */
+.metric .value.named {
+  display: grid;
+  white-space: nowrap;
+  /* A name is no counter: plain figures, as the video draws it. */
+  font-variant-numeric: normal;
+}
+
+.named > span {
+  grid-area: 1 / 1;
+}
+
+.named .longest {
+  visibility: hidden;
+}
+
+.named.align-left .shown {
+  justify-self: start;
+}
+
+.named.align-center .shown {
+  justify-self: center;
+}
+
+.named.align-right .shown {
+  justify-self: end;
 }
 
 .metric .words {
   display: block;
   color: rgba(255, 255, 255, 0.66);
   font-size: calc(var(--unit) * 24 * var(--size) * 1cqw);
+  font-variation-settings: 'opsz' clamp(14, calc(24 * var(--size) * var(--scale)), 32);
   font-weight: 400;
   line-height: 1.3;
 }
@@ -930,6 +994,7 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
 .card .text {
   color: rgba(255, 255, 255, 0.94);
   font-size: calc(var(--unit) * 52 * var(--size) * 1cqw);
+  font-variation-settings: 'opsz' clamp(14, calc(52 * var(--size) * var(--scale)), 32);
 }
 
 .card .text::after {
@@ -952,6 +1017,8 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
 .card .metric .value {
   color: rgba(255, 255, 255, 0.96);
   font-size: calc(var(--unit) * var(--number) * var(--size) * var(--fit, 1) * 1cqw);
+  font-variation-settings: 'opsz'
+    clamp(14, calc(var(--number) * var(--size) * var(--fit, 1) * var(--scale)), 32);
   font-weight: 700;
   line-height: 1.27;
 }
@@ -960,6 +1027,8 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
   margin-top: calc(var(--unit) * (22 - 0.27 * var(--number)) * var(--size) * 1cqw);
   color: rgba(255, 176, 102, 0.9);
   font-size: calc(var(--unit) * 30 * var(--size) * var(--fit-words, 1) * 1cqw);
+  font-variation-settings: 'opsz'
+    clamp(14, calc(30 * var(--size) * var(--fit-words, 1) * var(--scale)), 32);
   font-weight: 500;
   line-height: 1.27;
 }
@@ -976,6 +1045,8 @@ const story = computed(() => props.size.width / props.size.height < 0.8);
   margin: 0;
   /* On the number's line, made smaller with it. */
   font-size: calc(var(--unit) * 30 * var(--size) * var(--fit, 1) * 1cqw);
+  font-variation-settings: 'opsz'
+    clamp(14, calc(30 * var(--size) * var(--fit, 1) * var(--scale)), 32);
 }
 
 /* The widget's name on a tab above its outline, when picked. */

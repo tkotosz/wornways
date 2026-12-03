@@ -63,7 +63,8 @@ export type Metric =
   | 'count'
   | 'days'
   | 'moving-days'
-  | 'date';
+  | 'date'
+  | 'activity';
 export const METRICS: readonly Metric[] = [
   'time',
   'moving',
@@ -109,6 +110,7 @@ export const METRICS: readonly Metric[] = [
   'days',
   'moving-days',
   'date',
+  'activity',
 ];
 /** The values that make sense only while one activity plays. */
 export const SINGLE_ONLY = [
@@ -122,6 +124,12 @@ export const SINGLE_ONLY = [
   'temperature-now',
 ] as const satisfies readonly Metric[];
 
+/**
+ * The values about the activity being drawn, for one activity or activities drawn one at a
+ * time: its name. Not for the totals card.
+ */
+export const ONE_AT_A_TIME = ['activity'] as const satisfies readonly Metric[];
+
 /** A value's text: its number with the unit, its number alone, and its words. */
 export type MetricText = { value: string; number: string; label: string };
 
@@ -133,6 +141,7 @@ const UNITLESS: readonly Metric[] = [
   'date',
   'start',
   'time-of-day',
+  'activity',
 ];
 
 /**
@@ -151,4 +160,9 @@ export const numberOf = (metric: Metric, value: string): string =>
 export type MetricValue = MetricText & {
   name: string;
   formats?: Partial<Record<ValueFormat, MetricText>>;
+  /**
+   * For a value whose text changes length as the video plays (an activity's name): its
+   * longest text, so a widget can keep the size it needs all along.
+   */
+  widest?: string;
 };
