@@ -350,14 +350,20 @@ const isoDay = (ms: number) => {
 
 /**
  * A file name for the video, e.g. "month-2026-10.mp4", "year-2026.mp4",
- * "activity-<id>.mp4" or "replay-2026-08-01-to-2026-08-14.mp4". The tracks must be in
- * date order.
+ * "activity-<id>.mp4" or "replay-2026-08-01-to-2026-08-14.mp4"; for a trip (grouped by day),
+ * its own days, whatever period it was picked from: "trip-2026-07-13-to-2026-07-19.mp4". The
+ * tracks must be in date order.
  */
 export function videoFileName(tracks: Track[], settings: RenderSettings): string {
   if (tracks.length === 0) throw new Error('No tracks to name');
   if (settings.trimRadius) return 'replay.mp4';
   if (tracks.length === 1)
     return `activity-${tracks[0].id.replace(/[<>:"/\\|?*]/g, encodeURIComponent)}.mp4`;
+  if (settings.group === 'day') {
+    const first = isoDay(tracks[0].startTime);
+    const last = isoDay(tracks[tracks.length - 1].startTime);
+    return first === last ? `trip-${first}.mp4` : `trip-${first}-to-${last}.mp4`;
+  }
   const { from, to } = settings;
   if (from !== null && to !== null) {
     if (isWholeMonth(from, to)) return `month-${isoDay(from).slice(0, 7)}.mp4`;
