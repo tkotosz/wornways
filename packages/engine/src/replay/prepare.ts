@@ -13,7 +13,7 @@ import {
   type CameraPath,
 } from './camera.ts';
 import { followRouteCamera } from './follow.ts';
-import { isVirtual, yearReviewCamera, yearReviewPlan } from './year-review.ts';
+import { isVirtual, homeCamera, homePlan } from './home-camera.ts';
 import { automaticTitle, planReplay, type ReplayPlan } from './plans.ts';
 import { createRenderer, type CanvasFactory, type Renderer, type RenderOptions } from './render.ts';
 import type { RenderSettings } from './settings.ts';
@@ -91,9 +91,9 @@ export async function prepareReplay(
   const view = fitView(settings.camera === 'home' && real.length ? real : tracks, width, height);
   // Home and away needs places to go between: a single activity is followed instead.
   const cameraMode = plan.camera === 'home' && single ? 'follow' : plan.camera;
-  const yearPlan =
+  const homeCameraPlan =
     cameraMode === 'home'
-      ? yearReviewPlan(
+      ? homePlan(
           tracks,
           settings.duration,
           settings.width,
@@ -106,8 +106,8 @@ export async function prepareReplay(
       ? followRouteCamera(tracks, plan.timeline, view, fps, { zoom: settings.cameraZoom / 100 })
       : cameraMode === 'zoom'
         ? followCamera(tracks, plan.timeline, view, { fps, zoom: settings.cameraZoom / 100 })
-        : yearPlan
-          ? yearReviewCamera(tracks, yearPlan, view, fps)
+        : homeCameraPlan
+          ? homeCamera(tracks, homeCameraPlan, view, fps)
           : undefined;
   // Cameras that go close up anywhere on the map get it in windows, as they move.
   let levelWindows: RenderOptions['levelWindows'];

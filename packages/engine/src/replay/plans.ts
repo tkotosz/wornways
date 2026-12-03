@@ -2,7 +2,7 @@
 
 import { trackLengthM } from '../track/clean.ts';
 import { canFollow } from './follow.ts';
-import { yearReviewPlan, type HomeGrouping } from './year-review.ts';
+import { homePlan, type HomeGrouping } from './home-camera.ts';
 import { chronologicalTimeline, groupTimeline, raceTimeline, type Timeline } from './timeline.ts';
 import type { Track } from '../track/types.ts';
 import { dateSpan, dayText, monthText, type DateFormat } from './formats.ts';
@@ -248,7 +248,7 @@ export function planReplay(tracks: Track[], settings: RenderSettings): ReplayPla
     return { ...activityPlan(tracks[0], settings.duration, hold), camera: settings.camera };
   }
   if (settings.camera === 'home') {
-    const { timeline, note, steps, grouping } = yearReviewPlan(
+    const { timeline, note, steps, grouping } = homePlan(
       tracks,
       settings.duration,
       settings.width,
