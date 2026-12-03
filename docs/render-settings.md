@@ -433,6 +433,11 @@ credit.
 | ----------- | -------- | ------------------------- |
 | Output file | `--out`  | named after the selection |
 
+Named after the selection: `month-2026-10.mp4` or `year-2026.mp4` for a whole month or year,
+`activity-<id>.mp4` for one activity, `trip-2026-07-13-to-2026-07-19.mp4` for activities
+grouped by day (a trip, by its own days, whatever period it was picked from), else
+`replay-<first day>-to-<last day>.mp4`. The web app's Download and Share use the same name.
+
 ## Left out on purpose
 
 - Acceleration through the video (later groups played faster than earlier ones): groups

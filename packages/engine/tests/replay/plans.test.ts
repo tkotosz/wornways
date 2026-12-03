@@ -268,6 +268,18 @@ describe('videoFileName', () => {
     expect(videoFileName(august, parseSettings(input))).toBe(name);
   });
 
+  it('names a trip played day by day by its own days, whatever period it was picked from', () => {
+    for (const input of [{ from: '2026', to: '2026' }, { from: '2026-08', to: '2026-08' }, {}])
+      expect(videoFileName(august, parseSettings({ ...input, group: 'day' }))).toBe(
+        'trip-2026-08-01-to-2026-08-04.mp4',
+      );
+    expect(videoFileName(august, parseSettings({ preset: 'multiday-trip', from: '2026' }))).toBe(
+      'trip-2026-08-01-to-2026-08-04.mp4',
+    );
+    const oneDay = [activity(2026, 8, 1), { ...activity(2026, 8, 1), id: 'later' }];
+    expect(videoFileName(oneDay, parseSettings({ group: 'day' }))).toBe('trip-2026-08-01.mp4');
+  });
+
   it('names a single activity by its id', () => {
     expect(videoFileName([august[0]!], parseSettings({}))).toBe('activity-2026-8-1.mp4');
   });
