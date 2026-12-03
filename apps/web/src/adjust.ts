@@ -312,7 +312,7 @@ const HINTS: Record<string, string> = {
     'as they are.',
   'totals-card':
     'After the replay, a few seconds of totals: activities, kilometers, hours moving and ' +
-    'meters climbed. On for Recap.',
+    'meters climbed. On for Recap and Multiday trip.',
   'totals-pause':
     'How long the finished totals stay on screen, before the end card. Added to the ' +
     'video’s length.',

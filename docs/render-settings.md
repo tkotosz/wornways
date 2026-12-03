@@ -31,12 +31,12 @@ Single- and multi-activity replays remember their timing and camera settings ind
 Use **Reset playback to defaults** under Fine-tune playback for the same starting settings as
 `wornways render` without a preset.
 
-| Preset          | What it plays                                                                                                                                         | Settings                                                                      |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `recap`         | activities in date order: home framed and drawn in batches, each activity that leaves it followed in turn, ending on the whole map, then their totals | `--camera home --end-pause 1 --totals-card --totals-pause 1 --layout hero`    |
-| `all-at-once`   | every activity starts at the same moment and moves at its real pace                                                                                   | `--group all --group-pace real --duration 30`                                 |
-| `multiday-trip` | one day after another, a longer day getting more time, the camera following the route                                                                 | `--group day --share distance --group-pace fit --duration 45 --camera follow` |
-| `highlight`     | for one activity: a 15-second clip with the camera following the route                                                                                | `--duration 15 --camera follow`                                               |
+| Preset          | What it plays                                                                                                                                         | Settings                                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `recap`         | activities in date order: home framed and drawn in batches, each activity that leaves it followed in turn, ending on the whole map, then their totals | `--camera home --end-pause 1 --totals-card --totals-pause 1 --layout hero`                                |
+| `all-at-once`   | every activity starts at the same moment and moves at its real pace                                                                                   | `--group all --group-pace real --duration 30`                                                             |
+| `multiday-trip` | one day after another, a longer day getting more time, the camera following the route, then the totals                                                | `--group day --share distance --group-pace fit --duration 45 --camera follow --totals-card --layout hero` |
+| `highlight`     | for one activity: a 15-second clip with the camera following the route                                                                                | `--duration 15 --camera follow`                                                                           |
 
 ## Settings
 
@@ -145,7 +145,7 @@ a chart and the stats clear of what Instagram and TikTok cover on a story (the t
 bottom 35%). The title goes in its slot at the top. The slots are planned on a story frame
 and keep their size in pixels on any other; a chart and the title keep their width. A stat is
 sized to fit its slot; a row of centered slots it does not fill is spread about its middle.
-Each preset has a layout that fits the stats it starts with: Recap Hero, Multiday trip Classic,
+Each preset has a layout that fits the stats it starts with: Recap and Multiday trip Hero,
 Highlight Classic pair, All at once Hero pair.
 
 In the Frame section, choose a frame preset or enter a custom size such as `640x480`. Both
@@ -195,10 +195,10 @@ What is drawn over the replay is a list of widgets, each centered on a point of 
 (percent across and down) at a size (50 to 250%, 100 when left out; a chart's width and
 height apart as `120x60`), drawn in order:
 
-| Setting | CLI flag    | Values                                                | Default                                                                             |
-| ------- | ----------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Title   | `--title`   | text, empty for none                                  | made from the selection                                                             |
-| Widgets | `--widgets` | `name@x,y,size` items separated by `;`; `""` for none | the title, the values that suit the video, and for one activity the elevation chart |
+| Setting | CLI flag    | Values                                                | Default                                                                                              |
+| ------- | ----------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Title   | `--title`   | text, empty for none                                  | made from the selection                                                                              |
+| Widgets | `--widgets` | `name@x,y,size` items separated by `;`; `""` for none | the title, the values that suit the video, and for one activity or a trip by day the elevation chart |
 
 A name is `text` (with its own text as `text:"Mallorca"`, else the title), any value of the
 table below, or `elevation-chart`. For example
@@ -252,8 +252,9 @@ Without `--widgets`, a video starts with the title at the top in the middle; the
 that suit it, each with its icon, at the bottom left, the first large and the others smaller in a row under it
 (one activity: distance, time, climb; a race: race time, still moving, total distance; in
 turn: date, total activities, total distance, total climb; one day after another: date,
-total distance, total climb, total moving time); and for a single activity with recorded
-elevation, the elevation chart along the bottom, with the values above it. The climb needs
+total distance, total climb, total moving time); and for a single activity, or activities
+one day after another, with recorded elevation, the elevation chart along the bottom, with
+the values above it. The climb needs
 recorded elevation.
 
 The elevation chart is the climb over the distance from start to finish. For several
@@ -376,8 +377,9 @@ record (the climb, the descent and the elevations without elevation, the sensor 
 calories) is left out.
 
 Unless set, the card starts with activities, distance, moving time and climb (`count`,
-`distance`, `moving`, `climb`; for one activity distance, moving time and climb, named
-without "Total"), each with its icon, without the title, which the map behind it still
+`distance`, `moving`, `climb`; one day after another: days, distance, moving time and climb,
+`days` for `count`; for one activity distance, moving time and climb, named without
+"Total"), each with its icon, without the title, which the map behind it still
 shows; a text widget adds it (`text@50,30`). They start in the card's layout
 (`--totals-layout`): `grid-2x2` (the usual), `grid-2x3` and `grid-2x4` (rows of two),
 `column` (one under another) or `row` (side by side, for a wide frame), centered on the frame
@@ -385,15 +387,15 @@ with a slot for the title over them. For one activity the count, the days and th
 activity are not offered. In the web app they are arranged on the card in the Ending
 section, as the widgets over the replay are in Overlay.
 
-The recap preset turns it on; any other video can. In the web app a
-Custom playback made from Recap keeps it on, and the switch in the Ending section always
+The recap and multiday-trip presets turn it on; any other video can. In the web app a
+Custom playback made from either keeps it on, and the switch in the Ending section always
 decides over the preset.
 
-| Setting          | CLI flag                             | Values                                                                                                | Default                                                   |
-| ---------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Show totals card | `--totals-card` / `--no-totals-card` | on/off                                                                                                | off; on with `recap`                                      |
-| Totals pause     | `--totals-pause`                     | 0–10 s: the finished card stays on screen this long, before the end card; added to the video's length | 0 s; 1 s with `recap`                                     |
-| Widgets          | `--totals-widgets`                   | as `--widgets`: `text:"…"@x,y,size`, `distance@x,y,…`                                                 | `count`, `distance`, `moving`, `climb`, without the title |
+| Setting          | CLI flag                             | Values                                                                                                | Default                                                                    |
+| ---------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Show totals card | `--totals-card` / `--no-totals-card` | on/off                                                                                                | off; on with `recap` and `multiday-trip`                                   |
+| Totals pause     | `--totals-pause`                     | 0–10 s: the finished card stays on screen this long, before the end card; added to the video's length | 0 s; 1 s with `recap`                                                      |
+| Widgets          | `--totals-widgets`                   | as `--widgets`: `text:"…"@x,y,size`, `distance@x,y,…`                                                 | `count` (by day: `days`), `distance`, `moving`, `climb`, without the title |
 
 ### Branding
 

@@ -317,16 +317,20 @@ function firstOfMonth(year: number, month: number): number {
 }
 
 /**
- * The title used when the settings give none: the activity's name for a single activity,
- * otherwise the period ("October 2026", "2026", "3–9 Aug 2026"). The tracks must be in
- * date order. Empty when a single activity has no name.
+ * The title used when the settings give none: the activity's name for a single activity; for
+ * a trip (grouped by day) the days from its first activity to its last ("4–8 May 2026");
+ * otherwise the period ("October 2026", "2026", "3–9 Aug 2026"). The tracks must be in date
+ * order. Empty when a single activity has no name.
  */
 export function automaticTitle(
   tracks: Pick<Track, 'name' | 'startTime'>[],
-  settings: Pick<RenderSettings, 'from' | 'to'>,
+  settings: Pick<RenderSettings, 'from' | 'to' | 'group'>,
 ): string {
   if (tracks.length === 0) throw new Error('No tracks to title');
   if (tracks.length === 1) return tracks[0].name ?? '';
+  // A trip, played day by day: its own days, whatever period it was picked from.
+  if (settings.group === 'day')
+    return dateRange(tracks[0].startTime, tracks[tracks.length - 1].startTime);
   const { from, to } = settings;
   if (from !== null && to !== null) {
     if (isWholeMonth(from, to)) return monthFormat.format(from);
