@@ -28,7 +28,7 @@ test('turns the totals card on for Recap, and leaves the switch to the person', 
 
   // Recap: on.
   await pickPreset(page, 'Recap');
-  await expect(totals).toBeChecked();
+  await toEnding();
   await expect(totals).toBeChecked();
 
   // A length set keeps Recap, which leaves the length to the period: still on.
@@ -45,6 +45,7 @@ test('turns the totals card on for Recap, and leaves the switch to the person', 
 
   // Switched off under Recap, it stays off.
   await pickPreset(page, 'Recap');
+  await toEnding();
   await totals.click();
   await expect(totals).not.toBeChecked();
   await toPlayback();

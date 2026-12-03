@@ -1,11 +1,8 @@
 <script setup lang="ts">
-// How the video plays: the presets this many activities can take, as cards with a drawing of
-// how each plays. It is asked when the editor is set up for a new kind of selection (the
-// first one, or a change between one activity and several), with none picked and no way to
-// close it: the style decides what the video is, so it is always chosen, not a default left
-// in place. From the top bar it changes the preset, with the current one marked. Playback
-// set by hand (Custom) can be kept as it is. Under a preset, Reset puts the video back as the
-// preset starts it (see `resetToPreset`), asked once more before it does.
+// The mode, how the video plays: the presets this many activities can take, as cards with a
+// drawing of how each plays, the one in use marked. Opened from the mode in the editor's
+// Playback. Playback set by hand (Custom) can be kept as it is. Under a preset, Reset puts the
+// video back as the preset starts it (see `resetToPreset`), asked once more before it does.
 import { computed, ref } from 'vue';
 import {
   PRESET_LABELS,
@@ -58,8 +55,8 @@ function pick(preset: PresetChoice): void {
     @menu="emit('menu')"
   >
     <p class="muted lead">
-      {{ countText(activities, 'activity', 'activities') }}. Pick a style; you can fine-tune it
-      next.
+      {{ countText(activities, 'activity', 'activities') }}. Pick how they play; the length and
+      Fine-tune playback are under Playback.
     </p>
     <div class="cards">
       <button
@@ -67,7 +64,7 @@ function pick(preset: PresetChoice): void {
         :key="preset"
         type="button"
         class="card"
-        :aria-current="closable && preset === current ? 'true' : undefined"
+        :aria-current="preset === current ? 'true' : undefined"
         @click="pick(preset)"
       >
         <PresetDrawing class="drawing" :preset="preset" />
@@ -77,13 +74,7 @@ function pick(preset: PresetChoice): void {
         </span>
         <span class="go" aria-hidden="true">›</span>
       </button>
-      <button
-        v-if="custom"
-        type="button"
-        class="card"
-        :aria-current="closable ? 'true' : undefined"
-        @click="pick('custom')"
-      >
+      <button v-if="custom" type="button" class="card" aria-current="true" @click="pick('custom')">
         <span class="text">
           <strong>Keep my own playback</strong>
           <span class="muted">The timing and camera as you set them.</span>
@@ -91,11 +82,10 @@ function pick(preset: PresetChoice): void {
         <span class="go" aria-hidden="true">›</span>
       </button>
     </div>
-    <p v-if="!closable" class="muted later">You can change it later from Preset in the top bar.</p>
     <!-- Under a preset: back to how it starts the video, asked once more. -->
-    <section v-if="closable && !custom" class="reset" aria-label="Reset">
+    <section v-if="!custom" class="reset" aria-label="Reset">
       <button v-if="!confirming" type="button" class="secondary" @click="confirming = true">
-        Reset to {{ PRESET_LABELS[current] }}
+        Reset look and playback to {{ PRESET_LABELS[current] }}
       </button>
       <template v-else>
         <p class="muted">
@@ -184,10 +174,5 @@ function pick(preset: PresetChoice): void {
 .go {
   color: var(--muted);
   font-size: 1.4rem;
-}
-
-.later {
-  margin: 1rem 0 0;
-  font-size: 0.85rem;
 }
 </style>

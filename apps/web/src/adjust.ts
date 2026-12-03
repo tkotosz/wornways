@@ -34,14 +34,15 @@ export type Adjustments = Record<string, string | boolean>;
 export const PLAYBACK_PANELS: Panel[] = ['camera', 'timing'];
 
 /**
- * The sections of the editor, in the order things are decided: where the video will be
- * posted, how the routes play, the map, what is drawn over the replay, and what comes after
- * it. Frame and Playback have controls of their own; the others are panels.
+ * The sections of the editor: how the routes play first, as the editor opens on it after
+ * activities are chosen; then where the video will be posted, the map, what is drawn over the
+ * replay, and what comes after it. Frame and Playback have controls of their own; the others
+ * are panels.
  */
 export type Section = 'frame' | 'playback' | 'map' | 'overlay' | 'ending';
 export const SECTIONS: { id: Section; label: string; panels: Panel[] }[] = [
-  { id: 'frame', label: 'Frame', panels: [] },
   { id: 'playback', label: 'Playback', panels: [] },
+  { id: 'frame', label: 'Frame', panels: [] },
   { id: 'map', label: 'Map', panels: ['map', 'privacy'] },
   {
     id: 'overlay',

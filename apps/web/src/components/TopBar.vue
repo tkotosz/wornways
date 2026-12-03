@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // The bar over the editor: at the left, icons that open what is set up around the video (the
 // menu; the source, its page with what it keeps on this device and Switch source; the
-// activities; the preset); at the right, Render. Each icon has a short caption under it, the
-// same whatever is set, so the bar keeps its width; it tells screen readers what it opens and
-// what is set ("Source: Strava", "Activities: 12", "Preset: Recap"). Wide screens: the name
-// first, each caption beside its icon, the source's and the preset's names after their
-// captions and the activities' count after theirs, all lined up with the editor under the bar
-// (no wider than it). Up to 1000 px the name keeps only its mark, the source's and preset's
-// names are left out and the icons sit closer, so the bar fits.
+// activities); at the right, Render. How the video plays, the mode, is picked in the editor's
+// Playback. Each icon has a short caption under it, the same whatever is set, so the bar keeps
+// its width; it tells screen readers what it opens and what is set ("Source: Strava",
+// "Activities: 12"). Wide screens: the name first, each caption beside its icon, the source's
+// name after its caption and the activities' count after theirs, all lined up with the editor
+// under the bar (no wider than it). Up to 1000 px the name keeps only its mark, the source's
+// name is left out and the icons sit closer, so the bar fits.
 import type { Source } from '../messages.ts';
 import { SOURCE_NAMES } from '../sources.ts';
 import SourceIcon from './SourceIcon.vue';
@@ -17,15 +17,12 @@ defineProps<{
   source: Source | null;
   /** How many activities the video shows; null before any are chosen. */
   activities: number | null;
-  /** The preset's name; null before activities are chosen. */
-  preset: string | null;
   canRender: boolean;
 }>();
 const emit = defineEmits<{
   menu: [];
   source: [];
   activities: [];
-  preset: [];
   render: [];
 }>();
 </script>
@@ -70,21 +67,6 @@ const emit = defineEmits<{
         </span>
         <span class="caption" aria-hidden="true">Activities</span>
       </button>
-      <button
-        type="button"
-        class="icon"
-        :aria-label="preset === null ? 'Preset' : `Preset: ${preset}`"
-        :disabled="preset === null"
-        @click="emit('preset')"
-      >
-        <!-- A screen that plays. -->
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="14" rx="2" />
-          <path d="M10 9.5v5l4.5-2.5z" />
-        </svg>
-        <span class="caption" aria-hidden="true">Preset</span>
-        <span v-if="preset !== null" class="value" aria-hidden="true">{{ preset }}</span>
-      </button>
       <span class="space" />
       <button type="button" class="primary render" :disabled="!canRender" @click="emit('render')">
         Render
@@ -106,7 +88,7 @@ const emit = defineEmits<{
   gap: 0.1rem;
 }
 
-/* The name, and the source's and preset's names, on wide screens only. */
+/* The name, and the source's name, on wide screens only. */
 .brand,
 .value {
   display: none;

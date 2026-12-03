@@ -389,7 +389,8 @@ test('accepts month and year bounds and validates custom frame sizes', async ({
   await to.press('Enter');
   await expect(page.getByTestId('chosen-count')).toContainText('1 of 1 activity');
 
-  await useActivities(page); // one activity: a Highlight, on Frame
+  await useActivities(page); // one activity: a Highlight, on Playback
+  await openSection(page, 'Frame');
   await page.getByRole('button', { name: 'Custom size' }).click();
   const size = page.getByRole('textbox', { name: 'Frame size in pixels' });
   await size.fill('641x480');
@@ -463,6 +464,7 @@ test('starts over on the activities after a video is downloaded, not before', as
   await pickPeriod(page);
   await useActivities(page);
   await chooseStyle(page, 'Recap');
+  await openSection(page, 'Frame');
   await page.getByRole('button', { name: 'Shape: Story 9:16' }).click();
   const sheet = page.getByRole('dialog', { name: 'Shape' });
   await sheet.getByRole('button', { name: 'Square 1:1' }).click();
@@ -475,8 +477,8 @@ test('starts over on the activities after a video is downloaded, not before', as
   await expect(page.getByRole('button', { name: 'Activities: 2' })).toBeVisible();
   await expect(activitiesPopup(page)).toBeHidden();
 
-  // Downloaded, the video is done: the next visit starts over on the activities and asks
-  // for the preset again. The look of the video stays.
+  // Downloaded, the video is done: the next visit starts over on the activities, then opens
+  // on Playback. The look of the video stays.
   await render(page);
   await expect(page.getByTestId('result')).toBeVisible({ timeout: 150_000 });
   const downloading = page.waitForEvent('download');
@@ -486,8 +488,9 @@ test('starts over on the activities after a video is downloaded, not before', as
   await expect(activitiesPopup(page)).toBeVisible();
   await expect(page.getByTestId('chosen-count')).toContainText('2 of 2 activities');
   await useActivities(page);
-  await expect(presetPopup(page)).toBeVisible();
-  await chooseStyle(page, 'Recap');
+  await expect(presetPopup(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Mode: Recap' })).toBeVisible();
+  await openSection(page, 'Frame');
   await expect(page.getByRole('button', { name: 'Shape: Square 1:1' })).toBeVisible();
 });
 
@@ -549,7 +552,7 @@ test('keeps the video while the choice stays the same', async ({ page, context }
 
   // Closed, back to the section left open; Render shows the same video again.
   await renderPopup(page).getByRole('button', { name: 'Close' }).click();
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   await render(page);
   await expect(page.getByTestId('result')).toBeVisible();
   // With a video made, the next thing to do is to download it. It has no sound: the tip
@@ -827,9 +830,9 @@ test('sets up the video and its text, and keeps both for the next visit', async 
   await addFiles(page, 'morning-ride.fit', 'trail-run.tcx');
   await toActivities(page);
   await pickPeriod(page);
-  await useActivities(page); // to the editor, on Frame
+  await useActivities(page); // to the editor, on Playback
   await chooseStyle(page, 'All at once');
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   await openSection(page, 'Playback');
   const chip = (name: string) => page.getByRole('button', { name, exact: true });
   const slider = (name: string) => page.getByRole('slider', { name });
@@ -838,7 +841,7 @@ test('sets up the video and its text, and keeps both for the next visit', async 
   // from the period, 30 s for two activities on nearby days, home framed.
   const pacing = page.getByTestId('pacing');
   const summary = page.getByTestId('replay-summary');
-  await expect(page.getByRole('button', { name: 'Preset: All at once' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mode: All at once' })).toBeVisible();
   await expect(summary).toHaveText('30 seconds · All at once');
   await pickPreset(page, 'Recap');
   await expect(summary).toHaveText('30 seconds · Recap');
@@ -858,7 +861,7 @@ test('sets up the video and its text, and keeps both for the next visit', async 
   await expect(chip('Real pace')).toHaveAttribute('aria-pressed', 'true');
   await chip('Activity').click();
   await expect(summary).toHaveText('30 seconds · Custom playback');
-  await expect(page.getByRole('button', { name: 'Preset: Custom' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mode: Custom' })).toBeVisible();
   await expect(pacing).toHaveText('This video: 2 activities, 14.7 s each.');
   // Overlap: the second starts when the first is half drawn, so each stays on screen longer.
   await slider('Overlap').fill('50');
@@ -949,9 +952,11 @@ test('sets up the video and its text, and keeps both for the next visit', async 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Activities: 2' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expectSection(page, 'Playback');
+  await expect(summary).toHaveText('10 seconds · Custom playback');
+  await openSection(page, 'Frame');
   await expect(chip('Square 1:1')).toHaveAttribute('aria-pressed', 'true');
   await openSection(page, 'Playback');
-  await expect(summary).toHaveText('10 seconds · Custom playback');
   await page.getByRole('button', { name: /Fine-tune playback/ }).click();
   await expect(chip('All')).toHaveAttribute('aria-pressed', 'true');
   await expect(chip('Real pace')).toHaveAttribute('aria-pressed', 'true');
@@ -974,10 +979,10 @@ test('offers Highlight for a single activity, and the other presets for several'
   // One activity: a Highlight, without asking.
   await useActivities(page);
   await openSection(page, 'Playback');
-  const preset = (name: string) => page.getByRole('button', { name: `Preset: ${name}` });
-  /** The presets offered, from the top bar. */
+  const preset = (name: string) => page.getByRole('button', { name: `Mode: ${name}` });
+  /** The presets offered, from Playback's mode. */
   const offered = async () => {
-    await page.getByRole('button', { name: /^Preset: / }).click();
+    await page.getByRole('button', { name: /^Mode: / }).click();
     const names = await presetCards(page).allInnerTexts();
     await presetPopup(page).getByRole('button', { name: 'Close' }).click();
     return names.map((text) => text.split('\n')[0]);

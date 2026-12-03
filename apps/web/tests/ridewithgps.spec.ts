@@ -112,16 +112,16 @@ test('uses Ride with GPS trips as the source, fetching tracks only when needed',
   expect(fetched).not.toContain(25);
   await useActivities(page);
   await chooseStyle(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   expect(fetched).not.toContain(25);
 
   // A reload opens Ride with GPS again, and the fetched tracks come from this device.
   const before = fetched.length;
   await page.reload();
   await expect(page.getByTestId('source')).toContainText('Ride with GPS');
-  // Several, as before: the preset is not asked again.
+  // Several, as before: back on Playback.
   await useActivities(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   expect(fetched.length).toBe(before);
 
   // The connection's popup shows which trips' tracks are kept here; deleting one only removes
@@ -144,7 +144,7 @@ test('uses Ride with GPS trips as the source, fetching tracks only when needed',
   const beforeAgain = fetched.length;
   await openActivities(page);
   await useActivities(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   expect(fetched.length).toBeGreaterThan(beforeAgain);
 
   // Disconnecting stays with Ride with GPS, ready to connect again.
@@ -185,7 +185,7 @@ test('shows the download in a dialog that can be canceled', async ({ page }) => 
   const before = new Set(fetched);
   await useActivities(page);
   await chooseStyle(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   expect(fetched.filter((id) => before.has(id)).length).toBe(before.size);
   expect(new Set(fetched).size).toBe(fetched.length);
 });

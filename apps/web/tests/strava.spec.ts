@@ -261,7 +261,7 @@ test.describe('Strava on a phone', () => {
     // The indoor ride is left out: one activity, a Highlight, without asking.
     await useActivities(page);
     await expect(page.getByRole('button', { name: 'Activities: 1' })).toBeVisible();
-    await expectSection(page, 'Frame');
+    await expectSection(page, 'Playback');
     await expect(page.getByTestId('preview').getByRole('img')).toBeVisible();
     await render(page);
     await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
@@ -361,7 +361,7 @@ test('shows a slow track download in a dialog that can be canceled', async ({ pa
     // The track under way still arrives and is kept: going on again does not fetch it twice.
     releaseTrack();
     await useActivities(page);
-    await expectSection(page, 'Frame');
+    await expectSection(page, 'Playback');
     expect(mock.tracks.filter((id) => id === rideId)).toHaveLength(1);
   } finally {
     releaseTrack();
@@ -410,7 +410,7 @@ test('shows the tracks downloaded while Strava is the source', async ({ page }) 
   await page.getByRole('button', { name: 'Last year', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Strava test ride' }).check();
   await useActivities(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
 
   const connection = page.getByRole('dialog', { name: 'Strava connection' });
   await page.getByRole('button', { name: 'Source: Strava' }).click();
@@ -431,7 +431,7 @@ test('shows the tracks downloaded while Strava is the source', async ({ page }) 
   await page.getByRole('button', { name: 'Last year', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Strava test ride' })).toBeChecked();
   await useActivities(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   await page.getByRole('button', { name: 'Source: Strava' }).click();
   await expect(page.getByTestId('downloaded')).toContainText('Strava test ride');
   expect(mock.tracks.filter((id) => id === rideId)).toHaveLength(1);
@@ -540,7 +540,7 @@ test('reuses the selected track after a reload and socket interruption', async (
   await page.getByRole('button', { name: 'Choose activities' }).click();
   await expect(page.getByRole('checkbox', { name: 'Strava test ride' })).toBeChecked();
   await useActivities(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   expect(mock.tracks.filter((id) => id === rideId)).toHaveLength(1);
   const savedDraft = () => page.evaluate(() => sessionStorage.getItem('wornways-strava-draft'));
   await expect.poll(savedDraft).toMatch(/^[A-Za-z0-9+/]+={0,2}$/);
@@ -567,7 +567,7 @@ test('reuses the selected track after a reload and socket interruption', async (
   await expect(page.getByRole('checkbox', { name: 'Strava test ride' })).toBeChecked();
   expect(mock.exchanges()).toBe(1);
   await useActivities(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   expect(mock.tracks.filter((id) => id === rideId)).toHaveLength(1);
 });
 
@@ -580,7 +580,7 @@ test('stays in the editor when the update connection drops and nothing changed m
   await page.getByRole('button', { name: 'Last year', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Strava test ride' }).check();
   await useActivities(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
 
   // A phone drops the connection of a page in the background; back, it connects again and
   // asks Strava for the period's list once, which has not changed.
@@ -589,7 +589,7 @@ test('stays in the editor when the update connection drops and nothing changed m
   await mock.relay()!.close({ code: 1001 });
   await expect.poll(() => mock.connections()).toBeGreaterThan(connections);
   await expect.poll(() => mock.periods.length).toBe(lists + 1);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
   await expect(activitiesPopup(page)).toBeHidden();
   await expect(page.getByTestId('preview').getByRole('img')).toBeVisible();
 });
@@ -603,7 +603,7 @@ test('chooses the activities again when one changed while the update connection 
   await page.getByRole('button', { name: 'Last year', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Strava test ride' }).check();
   await useActivities(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
 
   // The ride is deleted on Strava while the connection is down: it leaves the list.
   mock.removeRide();
@@ -633,7 +633,7 @@ test('validates cached activities on reload and removes deleted tracks', async (
   await page.getByRole('button', { name: 'Last year', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Strava test ride' }).check();
   await useActivities(page);
-  await expectSection(page, 'Frame');
+  await expectSection(page, 'Playback');
 
   const cached = () =>
     page.evaluate(`
