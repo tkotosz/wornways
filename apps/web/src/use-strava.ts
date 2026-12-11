@@ -52,9 +52,14 @@ export function useStrava(
   /** The next try at reconnecting, while one waits; and how many were made in a row. */
   let reconnect: ReturnType<typeof setTimeout> | undefined;
   let tries = 0;
+  /**
+   * Whether the update connection dropped and is being opened again. The activities stay
+   * chosen meanwhile, so the editor, and a video being made, carry on.
+   */
+  const reconnecting = ref(false);
 
   const matched = computed<MatchReport>(() => ({
-    ids: ready.value ? selection.value.ids : [],
+    ids: ready.value || reconnecting.value ? selection.value.ids : [],
     problem: error.value || selection.value.problem,
   }));
 
@@ -207,6 +212,7 @@ export function useStrava(
       if (socket !== events || !ready.value) return;
       socket = null;
       ready.value = false;
+      reconnecting.value = true;
       ++revision;
       missed = true;
       void resume();
@@ -238,6 +244,7 @@ export function useStrava(
     reconnect = undefined;
     tries = 0;
     missed = false;
+    reconnecting.value = false;
   }
 
   /**
@@ -261,6 +268,7 @@ export function useStrava(
       if (session !== attempt) return;
       tries = 0;
       ready.value = true;
+      reconnecting.value = false;
       if (missed && rows.value.length) {
         missed = false;
         busy.value = '';
@@ -286,6 +294,7 @@ export function useStrava(
       }
       tries = 0;
       busy.value = '';
+      reconnecting.value = false;
       failed(caught);
     }
   }

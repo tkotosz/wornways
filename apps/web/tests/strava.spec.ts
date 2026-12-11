@@ -594,6 +594,32 @@ test('stays in the editor when the update connection drops and nothing changed m
   await expect(page.getByTestId('preview').getByRole('img')).toBeVisible();
 });
 
+test('goes on making the video when the update connection drops and nothing changed meanwhile', async ({
+  page,
+}) => {
+  const mock = await fakeStrava(page);
+  await page.goto('/');
+  await connect(page);
+  await page.getByRole('button', { name: 'Last year', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Strava test ride' }).check();
+  await useActivities(page);
+  await render(page);
+  await expect(renderPopup(page).getByTestId('progress')).toBeVisible();
+  // The popup making the video: one that went away would have stopped the render.
+  const popup = await renderPopup(page).elementHandle();
+
+  // A connection that drops while the video is made comes back, and nothing changed.
+  const connections = mock.connections();
+  await mock.relay()!.close({ code: 1001 });
+  await expect.poll(() => mock.connections()).toBeGreaterThan(connections);
+  await expect(renderPopup(page).getByTestId('result')).toBeVisible({ timeout: 60_000 });
+  expect(
+    await popup!.evaluate(
+      (element) => (element as unknown as { isConnected: boolean }).isConnected,
+    ),
+  ).toBe(true);
+});
+
 test('chooses the activities again when one changed while the update connection was down', async ({
   page,
 }) => {
