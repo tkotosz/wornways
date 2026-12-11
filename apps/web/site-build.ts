@@ -7,11 +7,12 @@
 // - sitemap.xml: the pages worth finding in a search.
 //
 // Preview deployments (*.wornways.pages.dev) are served with "X-Robots-Tag: noindex" by
-// Cloudflare Pages, so only the production address is indexed.
+// Cloudflare Pages, and public/_headers adds it for the preview's own address, so only the
+// production address is indexed.
 
 import type { Plugin } from 'vite';
 
-export const SITE_ORIGIN = 'https://wornways.pages.dev';
+export const SITE_ORIGIN = 'https://wornways.tkotosz.dev';
 
 /** The pages listed in the sitemap, as Cloudflare Pages serves them (without .html). */
 const PAGES = ['/', '/about', '/privacy'];

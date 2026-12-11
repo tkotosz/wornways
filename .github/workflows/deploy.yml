@@ -1,9 +1,9 @@
 # Publishes the web app on Cloudflare Pages.
 #
-# - Production (https://wornways.pages.dev): when a GitHub Release is published, or when the
+# - Production (https://wornways.tkotosz.dev): when a GitHub Release is published, or when the
 #   workflow is run by hand ("Run workflow", picking a tag or branch to deploy, e.g. to roll
 #   back). The full CI runs on that commit first; the app is deployed only if it passes.
-# - Preview (https://preview.wornways.pages.dev): once CI has passed for a push to main.
+# - Preview (https://preview.wornways.tkotosz.dev): once CI has passed for a push to main.
 #
 # Cloudflare treats a deploy to the project's production branch, `main`, as production and a
 # deploy to any other branch name as a preview at <branch>.wornways.pages.dev.
@@ -42,7 +42,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: https://wornways.pages.dev
+      url: https://wornways.tkotosz.dev
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,7 +78,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: preview
-      url: https://preview.wornways.pages.dev
+      url: https://preview.wornways.tkotosz.dev
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

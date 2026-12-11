@@ -11,6 +11,10 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The preview's own address is kept out of search results, like the *.pages.dev previews.
+https://preview.wornways.tkotosz.dev/*
+  X-Robots-Tag: noindex
+
 # The service worker is always checked for a new version.
 /sw.js
   Cache-Control: no-cache

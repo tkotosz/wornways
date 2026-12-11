@@ -4,7 +4,7 @@ import { openMenu } from './popups.ts';
 // What search engines and link previews read: the preview tags, robots.txt, the sitemap and
 // the page about Wornways. Full addresses name the production site; their paths are checked
 // against this preview.
-const SITE = 'https://wornways.pages.dev';
+const SITE = 'https://wornways.tkotosz.dev';
 
 test('shows a picture and a title when a link to it is shared', async ({ page, request }) => {
   await page.goto('/');

@@ -116,18 +116,23 @@ The web app is a static site on Cloudflare Pages, published by the Deploy workfl
 (`.github/workflows/deploy.yml`):
 
 - **Preview:** when CI passes for a push to `main`, the app goes to
-  https://preview.wornways.pages.dev.
+  https://preview.wornways.tkotosz.dev.
 - **PR preview:** after CI passes on a same-repo PR to `main`, the repository owner can
   comment `/preview`. The workflow posts `https://pr-<number>.wornways.pages.dev` on
   the PR. Run `/preview` again after a push to update that URL. Closing or merging the PR,
   or commenting `/preview delete`, removes its deployments and marks the link as expired.
-- **Production:** publishing a GitHub Release puts its tag on https://wornways.pages.dev,
+- **Production:** publishing a GitHub Release puts its tag on https://wornways.tkotosz.dev,
   after the full CI has passed on it. Tags follow semantic versioning (`v0.1.0`; minor for
   features, patch for fixes):
 
   ```sh
   gh release create v0.1.0 --generate-notes
   ```
+
+Both addresses are custom domains of the Pages project. Each has a proxied CNAME in the
+`tkotosz.dev` zone: `wornways` → `wornways.pages.dev`, `preview.wornways` →
+`preview.wornways.pages.dev` (a custom domain for a branch). A Bulk Redirect sends
+`wornways.pages.dev` to the production address.
 
 The production address is also written into what search engines and link previews read:
 the preview tags in `index.html`, `robots.txt` and `sitemap.xml`. All three take it from
@@ -200,12 +205,12 @@ The Source screen offers Ride with GPS when the deployment has an API client.
 
 1. Create an API client at https://ridewithgps.com/api/api_clients. Add the OAuth
    redirect URI `<RWGPS_ORIGIN>/api/ridewithgps/callback`, for example
-   `https://wornways.pages.dev/api/ridewithgps/callback`, and for local testing
+   `https://wornways.tkotosz.dev/api/ridewithgps/callback`, and for local testing
    `http://127.0.0.1:8788/api/ridewithgps/callback`.
 2. In each Pages environment, set `RWGPS_CLIENT_ID` (the client's OAuth client ID, not its
    API key) and `RWGPS_CLIENT_SECRET` (the OAuth client secret, not the API secret), and
    the variable `RWGPS_ORIGIN`: the site's own origin, the same as `STRAVA_ORIGIN`
-   (`https://wornways.pages.dev` for production, `https://preview.wornways.pages.dev` for
+   (`https://wornways.tkotosz.dev` for production, `https://preview.wornways.tkotosz.dev` for
    the preview). Without it, or when it differs from the site's address, Ride with GPS is
    not offered. Then redeploy Pages: changed settings apply to new deployments only.
 
