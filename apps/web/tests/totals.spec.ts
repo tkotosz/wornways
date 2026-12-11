@@ -33,6 +33,8 @@ test('turns the totals card on for Recap, and leaves the switch to the person', 
 
   // A length set keeps Recap, which leaves the length to the period: still on.
   await toPlayback();
+  // Recap's length from the period has arrived: typed before it, the length would be replaced.
+  await expect(page.getByText(/until you set it/)).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Exact video length in seconds' }).fill('20');
   await page.getByRole('spinbutton', { name: 'Exact video length in seconds' }).press('Enter');
   await expect(page.getByTestId('replay-summary')).toHaveText('20 seconds · Recap');
