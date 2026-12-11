@@ -605,20 +605,19 @@ test('goes on making the video when the update connection drops and nothing chan
   await useActivities(page);
   await render(page);
   await expect(renderPopup(page).getByTestId('progress')).toBeVisible();
-  // Notes whether the video being made goes away, as it would if the render stopped.
-  await page.evaluate(() => {
-    const popup = document.querySelector('dialog[open]');
-    new MutationObserver(() => {
-      if (!popup?.isConnected) document.body.dataset.renderLeft = 'yes';
-    }).observe(document.body, { childList: true, subtree: true });
-  });
+  // The popup making the video: one that went away would have stopped the render.
+  const popup = await renderPopup(page).elementHandle();
 
   // A connection that drops while the video is made comes back, and nothing changed.
   const connections = mock.connections();
   await mock.relay()!.close({ code: 1001 });
   await expect.poll(() => mock.connections()).toBeGreaterThan(connections);
   await expect(renderPopup(page).getByTestId('result')).toBeVisible({ timeout: 60_000 });
-  expect(await page.evaluate(() => document.body.dataset.renderLeft)).toBeUndefined();
+  expect(
+    await popup!.evaluate(
+      (element) => (element as unknown as { isConnected: boolean }).isConnected,
+    ),
+  ).toBe(true);
 });
 
 test('chooses the activities again when one changed while the update connection was down', async ({
