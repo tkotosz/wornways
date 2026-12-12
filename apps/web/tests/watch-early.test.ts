@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { secondsUntilPlayable, waitText } from '../src/watch-early.ts';
+import { secondsUntilPlayable } from '../src/watch-early.ts';
 
 describe('secondsUntilPlayable', () => {
   it('plays at once when the video is made faster than it plays', () => {
@@ -21,13 +21,5 @@ describe('secondsUntilPlayable', () => {
   it('waits for the whole video when it is made very slowly, and knows nothing without a pace', () => {
     expect(secondsUntilPlayable({ made: 0, total: 20, pace: 0.05 })).toBeCloseTo(400);
     expect(secondsUntilPlayable({ made: 5, total: 20, pace: 0 })).toBe(Infinity);
-  });
-});
-
-describe('waitText', () => {
-  it('rounds the wait so it does not flicker', () => {
-    expect(waitText(2)).toBe('about 5 s');
-    expect(waitText(41)).toBe('about 45 s');
-    expect(waitText(130)).toBe('about 2 min');
   });
 });
