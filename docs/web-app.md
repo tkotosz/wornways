@@ -158,9 +158,8 @@ Choosing again in the same visit remembers the new choice as before.
    whole length from the start, so the player's bar has its final length and shows the part
    not made yet as still loading, as a streamed video's does. While it plays, a bar along the
    top of the picture shows how much is made, and a badge "Making · 63%" its corner. If it
-   catches up anyway, it pauses ("Waiting for the rest · about 25 s" in the middle of the
-   picture), counts on 20% less of the pace from then on, and plays on by itself once the rest
-   can play through from there. Once complete, the video is repackaged into a regular MP4 (not
+   catches up anyway, it pauses, counts on 20% less of the pace from then on, and plays on by
+   itself once the rest can play through from there. Once complete, the video is repackaged into a regular MP4 (not
    encoded again), the file Download and Share give; one already playing plays on. Anything
    about playing it failing falls back to the progress. The editor's quick draft plays while it is made the same way, by itself once it can (Play
    already asked to watch it), without Watch now, and with no bar or badge over it: the player's bar shows what is made (not for the ending, which starts near the end

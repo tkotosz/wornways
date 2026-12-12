@@ -114,18 +114,6 @@ export function useWatchEarly(video: Ref<HTMLVideoElement | null>) {
     trust.value *= TRUST_AFTER_WAIT;
   }
 
-  /**
-   * The wait as shown: the estimate eased (a third of the way at each update), so it counts
-   * down steadily while the pace swings; the rule itself still uses the plain estimate.
-   */
-  const shownWait = ref(Infinity);
-  watch(untilPlayable, (seconds) => {
-    shownWait.value =
-      !Number.isFinite(seconds) || !Number.isFinite(shownWait.value) || seconds === 0
-        ? seconds
-        : shownWait.value + (seconds - shownWait.value) / 3;
-  });
-
   watch(untilPlayable, (seconds) => {
     if (seconds !== 0) return;
     if (!watching.value) ready.value = streamable.value;
@@ -173,7 +161,6 @@ export function useWatchEarly(video: Ref<HTMLVideoElement | null>) {
     streamable,
     madeShare,
     untilPlayable,
-    shownWait,
     caughtUp,
     ready,
     begin,

@@ -32,9 +32,3 @@ export function secondsUntilPlayable({ made, total, pace, played = 0 }: Making):
   const needed = played + Math.min(left, Math.max(0, left * (1 - pace)) + MARGIN_S);
   return made >= needed ? 0 : (needed - made) / pace;
 }
-
-/** The wait in words, rounded so it does not flicker: "about 40 s", "about 2 min". */
-export function waitText(seconds: number): string {
-  if (seconds < 60) return `about ${Math.max(5, Math.ceil(seconds / 5) * 5)} s`;
-  return `about ${Math.round(seconds / 60)} min`;
-}

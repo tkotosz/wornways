@@ -59,7 +59,7 @@ let cancel: (() => void) | null = null;
 
 const streamVideo = ref<HTMLVideoElement | null>(null);
 const early = useWatchEarly(streamVideo);
-const { stream, watching, streamable, madeShare, shownWait, caughtUp, ready } = early;
+const { stream, watching, streamable, madeShare, ready } = early;
 
 // Settings that change while it shows (as they may from elsewhere) stop the video made.
 watch(settingsKey, () => {
@@ -233,11 +233,7 @@ onBeforeUnmount(() => {
         @error="stream.broken.value = true"
         @waiting="early.onWaiting"
       />
-      <MakingOverlay
-        v-if="watching && progress"
-        :share="madeShare"
-        :waiting="caughtUp !== null ? shownWait : null"
-      />
+      <MakingOverlay v-if="watching && progress" :share="madeShare" />
       <video
         v-if="result && !watching"
         :src="result.url"
