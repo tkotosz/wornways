@@ -28,6 +28,7 @@ import {
 import AppMenu from './components/AppMenu.vue';
 import AppPopup from './components/AppPopup.vue';
 import DownloadDialog from './components/DownloadDialog.vue';
+import LoadingDialog from './components/LoadingDialog.vue';
 import LoadingStatus from './components/LoadingStatus.vue';
 import TopBar from './components/TopBar.vue';
 import VideoEditor from './VideoEditor.vue';
@@ -257,6 +258,10 @@ const download = computed(() =>
   source.value === 'strava'
     ? { service: 'Strava', progress: stravaDownload.value }
     : { service: 'Ride with GPS', progress: rwgps.download.value },
+);
+/** What the activities popup waits for, such as the activity list; '' when nothing. */
+const activitiesBusy = computed(() =>
+  source.value === 'rwgps' ? rwgps.busy.value : stravaBusy.value,
 );
 /** Whether a connected service is the source: its tracks are fetched before editing. */
 const remote = computed(() => source.value === 'strava' || source.value === 'rwgps');
@@ -684,7 +689,7 @@ onMounted(() => {
       :distance-scale="distanceScale"
       :strava="strava"
       :source="source"
-      :busy="source === 'rwgps' ? rwgps.busy.value : stravaBusy"
+      :busy="activitiesBusy"
       :matching="matching"
       :notice="source === 'rwgps' ? rwgps.notice.value : stravaNotice"
       :can-retry="strava && (!stravaReady || sourceRows.length === 0)"
@@ -768,6 +773,10 @@ onMounted(() => {
     v-if="download.progress"
     :service="download.service"
     :progress="download.progress"
+  />
+  <LoadingDialog
+    v-else-if="loaded && popup === 'activities' && activitiesBusy"
+    :text="activitiesBusy"
   />
 
   <div ref="toastBox" class="toast-region" popover="manual" aria-live="polite" aria-atomic="true">

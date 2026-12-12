@@ -21,6 +21,8 @@ async function fakeStrava(
   page: Page,
   options: {
     pendingTrack?: Promise<void>;
+    /** Holds back the activity lists until it settles. */
+    pendingList?: Promise<void>;
     capacityReached?: boolean;
     otherActivities?: boolean;
     /** How many tries at the update connection fail before one connects. */
@@ -115,6 +117,7 @@ async function fakeStrava(
     }
     const id = url.searchParams.get('activity');
     if (id === null) {
+      await options.pendingList;
       const after = Number(url.searchParams.get('after'));
       periods.push(after);
       const march = Date.UTC(olderYear, 2, 15) / 1000;
@@ -336,6 +339,35 @@ test('clears the browser session when the Strava activity endpoint rejects acces
   await expect(page.getByTestId('chosen')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Connect with Strava' })).toBeVisible();
   await expect.poll(() => mock.disconnects).toEqual([false]);
+});
+
+test('shows a slow activity list in a dialog, since the page may hide its note', async ({
+  page,
+}) => {
+  let releaseList: () => void = () => undefined;
+  try {
+    // The first list, on connecting, comes at once; the next one is held back.
+    const options: { pendingList?: Promise<void> } = {};
+    await fakeStrava(page, options);
+    await page.goto('/');
+    await connect(page);
+    await expect(page.getByRole('status')).toHaveText('No Strava activities in this period.');
+    options.pendingList = new Promise<void>((resolve) => {
+      releaseList = resolve;
+    });
+    await page.getByRole('button', { name: 'Last year', exact: true }).click();
+    const dialog = page.getByTestId('loading-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Finding activities on Strava…');
+    // Nothing to cancel: Escape leaves it open.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    releaseList();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId('chosen')).toContainText('Strava test ride');
+  } finally {
+    releaseList();
+  }
 });
 
 test('shows a slow track download in a dialog that can be canceled', async ({ page }) => {

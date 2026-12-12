@@ -8,7 +8,6 @@ import ActivityFilters from '../components/ActivityFilters.vue';
 import ActivityGrid from '../components/ActivityGrid.vue';
 import AppPopup from '../components/AppPopup.vue';
 import DemoGuide from '../components/DemoGuide.vue';
-import LoadingStatus from '../components/LoadingStatus.vue';
 import SourceCard from '../components/SourceCard.vue';
 import type { EngineClient } from '../engine-client.ts';
 import { countText } from '../format.ts';
@@ -90,7 +89,6 @@ const usable = computed(
       :distance-scale="distanceScale"
     />
 
-    <LoadingStatus v-if="busy" :text="busy" />
     <p v-if="notice" class="muted" role="status">{{ notice }}</p>
 
     <p v-if="placeMissing(choice)" class="error">
