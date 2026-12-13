@@ -47,9 +47,11 @@ SOFTWARE.
 ## Inter
 
 - Source: https://github.com/rsms/inter (version 4.1)
-- Used in: the web app draws the text of its videos with it
-  (`apps/web/public/fonts/InterVariable.woff2`).
-- License: SIL Open Font License 1.1, in full in `apps/web/public/fonts/Inter-LICENSE.txt`.
+- Used in: the web app and the CLI draw the text of their videos with it
+  (`apps/web/public/fonts/InterVariable.woff2`, and the same file in
+  `apps/cli/fonts/InterVariable.woff2`).
+- License: SIL Open Font License 1.1, in full in `apps/web/public/fonts/Inter-LICENSE.txt`
+  and `apps/cli/fonts/Inter-LICENSE.txt`.
 
 ## OpenStreetMap data
 
