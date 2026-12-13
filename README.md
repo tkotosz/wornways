@@ -156,7 +156,7 @@ MIT, see [LICENSE](LICENSE).
 Wornways was inspired by
 [this Reddit thread](https://www.reddit.com/r/Strava/comments/1xsvfh9/all_my_runs_from_home_in_strava_since_2021_in_one/).
 
-Parts of the engine are based on MIT-licensed code, and the web app ships the Inter font;
+Parts of the engine are based on MIT-licensed code, and the web app and the CLI ship the Inter font;
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) says exactly what. Report security
 problems as described in [SECURITY.md](SECURITY.md).
 

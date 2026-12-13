@@ -16,6 +16,7 @@ import {
   type SettingGroup,
   type SettingsInput,
 } from '@wornways/engine';
+import { registerFonts } from './fonts.ts';
 import { deleteAllCommand, deleteCommand, importCommand, listCommand } from './library-commands.ts';
 import { libraryFolder } from './library.ts';
 import { loadTracks } from './load.ts';
@@ -194,6 +195,7 @@ async function render(argv: string[]): Promise<void> {
     );
 
   const tSetup = performance.now();
+  registerFonts();
   const replay = await prepareReplay(tracks, settings, {
     createCanvas: (w, h) => createCanvas(w, h) as unknown as CanvasLike,
     loadTiles: createTileLoader({ cache: fileTileCache(tileCacheDir()), userAgent: USER_AGENT }),
