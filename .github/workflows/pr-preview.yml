@@ -119,7 +119,7 @@ jobs:
           command: >-
             pages deploy pr-preview-site --project-name=wornways
             --branch=pr-${{ env.PR_NUMBER }} --commit-hash=${{ needs.build.outputs.sha }}
-      - uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+      - uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
         if: steps.upload.outcome == 'success'
         with:
           number_force: ${{ env.PR_NUMBER }}
@@ -181,7 +181,7 @@ jobs:
           done
           echo "::error::The preview URL still returns HTTP $status after cleanup."
           exit 1
-      - uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+      - uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
         if: steps.remove.outputs.removed == 'true'
         with:
           number_force: ${{ env.PR_NUMBER }}
