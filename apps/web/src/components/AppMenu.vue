@@ -8,10 +8,15 @@ import { computed, onMounted, ref } from 'vue';
 import { isInstalled } from '../install.ts';
 import { deviceSummary, reportUrl } from '../report.ts';
 
+/** The build's own pages, wherever the app is served. */
+const BASE = import.meta.env.BASE_URL;
+
 const props = defineProps<{
   version: string;
   /** Whether Install app is offered: by the browser, or as steps on an iPhone or iPad. */
   install: boolean;
+  /** Whether this is the app embedded in another page. */
+  embedded: boolean;
 }>();
 const emit = defineEmits<{ close: []; about: []; install: [] }>();
 
@@ -74,13 +79,27 @@ function tapped(event: MouseEvent): void {
           </svg>
           <span>Source on GitHub</span>
         </a>
-        <a class="item" href="/licenses.txt" target="_blank" rel="noopener" @click="emit('close')">
+        <a
+          class="item"
+          :href="`${BASE}licenses.txt`"
+          target="_blank"
+          rel="noopener"
+          @click="emit('close')"
+        >
           <svg class="item-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6.5 3h8l4 4v14h-12zM14.5 3v4h4M9.5 12h6M9.5 15.5h6" />
           </svg>
           <span>Licenses</span>
         </a>
-        <a class="item" href="/privacy.html" target="_blank" rel="noopener" @click="emit('close')">
+        <!-- The privacy policy is the site's; the embedded app sends nothing anywhere itself. -->
+        <a
+          v-if="!embedded"
+          class="item"
+          href="/privacy.html"
+          target="_blank"
+          rel="noopener"
+          @click="emit('close')"
+        >
           <svg class="item-icon" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="5" y="10" width="14" height="10" rx="2" />
             <path d="M8 10V7a4 4 0 0 1 8 0v3" />

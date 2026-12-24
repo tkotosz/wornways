@@ -17,10 +17,19 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: `npm run build -w @wornways/web && npm run preview -w @wornways/web -- --port ${port} --strictPort`,
-    url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `npm run build -w @wornways/web && npm run preview -w @wornways/web -- --port ${port} --strictPort`,
+      url: `http://localhost:${port}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    // The embedded build inside a stand-in for the page around it (embedded.spec.ts).
+    {
+      command: `npm run build:embedded && node apps/web/tests/embedded-host/server.mjs ${port + 1}`,
+      url: `http://localhost:${port + 1}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

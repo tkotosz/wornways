@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "build:embedded": "vite build --mode embedded && tsc -p tsconfig.host.json && node scripts/pack-embedded.mjs",
     "preview": "vite preview",
     "phone": "WORNWAYS_PHONE=1 vite build && WORNWAYS_PHONE=1 vite preview --host"
   },

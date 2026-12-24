@@ -8,12 +8,7 @@ import type { SettingsInput, Track, TrackEnd } from '@wornways/engine';
 import type { TripPage } from '../../../../functions/api/ridewithgps/trips.ts';
 import type { ActivitySummary, MatchReport, Progress } from '../messages.ts';
 import { RemoteActivities, type RemoteActivity } from './remote-activities.ts';
-import {
-  cachedTrack,
-  cacheTrack,
-  clearCachedTracks,
-  keepCachedTracks,
-} from './ridewithgps-cache.ts';
+import { rideWithGpsTracks } from './ridewithgps-cache.ts';
 import { listedTrip, trackFromTrip, tripId, type TripPoint } from './ridewithgps-trip.ts';
 import { sessionTileLoader } from './tile-cache.ts';
 
@@ -66,7 +61,7 @@ export class RideWithGpsSession {
     }
     active.throwIfAborted();
     // Tracks of trips deleted on Ride with GPS go.
-    await keepCachedTracks(new Set(rows.map((row) => row.summary.id)));
+    await rideWithGpsTracks.keepOnly(new Set(rows.map((row) => row.summary.id)));
     active.throwIfAborted();
     return this.trips.setList(rows);
   }
@@ -100,7 +95,7 @@ export class RideWithGpsSession {
   }
 
   private async loadTrack(row: RemoteActivity, signal: AbortSignal): Promise<Track | null> {
-    const cached = await cachedTrack(row.summary.id, row.version);
+    const cached = await rideWithGpsTracks.read(row.summary.id, row.version);
     signal.throwIfAborted();
     if (cached) return { ...row.summary, ...cached };
 
@@ -110,7 +105,7 @@ export class RideWithGpsSession {
     const data = (await res.json()) as { trip?: { track_points?: TripPoint[] } };
     signal.throwIfAborted();
     const track = trackFromTrip(row.summary, data.trip?.track_points ?? []);
-    if (track) await cacheTrack(track, row.version, row.summary);
+    if (track) await rideWithGpsTracks.write(track, row.version, row.summary);
     return track;
   }
 
@@ -136,4 +131,4 @@ export class RideWithGpsSession {
 }
 
 /** Forgets everything kept of the account, on disconnect or when the connection ended. */
-export const forgetRideWithGps = clearCachedTracks;
+export const forgetRideWithGps = () => rideWithGpsTracks.clear();

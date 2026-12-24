@@ -387,6 +387,17 @@ drawing each. The editor's settings are remembered for the next visit.
   `running:trail`, ...) are mapped to the same sport names as files. There is no webhook:
   changes on Ride with GPS show up the next time the list is read.
 
+### Inside another page
+
+- The embedded build has one source, the activities of the page around it, on the code Strava and
+  Ride with GPS share. There is no Source screen, no files to add, no demo and no installing;
+  Close in place of Source leaves the app.
+- Opened with one activity, the app goes straight to the editor with it. Otherwise it starts on
+  this month's activities, and a reload in the same tab keeps the filters and the selection.
+- Where the page can make videos too, Render asks: "Render now", on the device, or "Render in the
+  background", which hands the page the chosen activities, the settings and the time zone.
+- How the page does its part: [embedding.md](embedding.md).
+
 ### Demo
 
 - Besides files, Strava and Ride with GPS, the list of sources offers a demo: made-up rides and

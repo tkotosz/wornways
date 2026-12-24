@@ -3,7 +3,9 @@
 
 import { parseSettings, SettingsError, type RenderSettings, type Widget } from '@wornways/engine';
 import type { ActivitySummary, Reply, Request } from '../messages.ts';
+import { HostError } from '../embedded/ask.ts';
 import { DemoUnavailable, openDemo } from './demo.ts';
+import { HostSession } from './host.ts';
 import { Library } from './library.ts';
 import { planVideo } from './plan.ts';
 import { forgetPoster, makePoster } from './poster.ts';
@@ -14,7 +16,7 @@ import {
   RideWithGpsError,
   RideWithGpsSession,
 } from './ridewithgps.ts';
-import { cachedSummaries, deleteCachedTracks } from './ridewithgps-cache.ts';
+import { rideWithGpsTracks } from './ridewithgps-cache.ts';
 import { pruneStravaCaches } from './strava-cache.ts';
 import { StravaError, StravaExpired, StravaSession } from './strava.ts';
 import { Canceled, VideoProblem, makeVideo } from './video.ts';
@@ -24,6 +26,8 @@ let strava: StravaSession | null = null;
 /** Strava's session while another source is open: its cache stays, to count what it keeps. */
 let pausedStrava: StravaSession | null = null;
 let rwgps: RideWithGpsSession | null = null;
+/** The activities of the page around the embedded app. */
+let host: HostSession | null = null;
 /** The demo's activities while the demo is open. */
 let demo: Promise<Library> | null = null;
 void pruneStravaCaches();
@@ -48,12 +52,18 @@ function messageFor(error: unknown): string {
     error instanceof VideoProblem ||
     error instanceof StravaError ||
     error instanceof RideWithGpsError ||
-    error instanceof DemoUnavailable
+    error instanceof DemoUnavailable ||
+    error instanceof HostError
   )
     return error.message;
   console.error(error);
   if (error instanceof ActivityStoreUnavailable) return error.message;
   return `Something went wrong: ${error instanceof Error ? error.message : String(error)}`;
+}
+
+function openHost(): HostSession {
+  if (!host) throw new HostError('The activities are not open yet. Reload the page.');
+  return host;
 }
 
 async function answer(request: Exclude<Request, { type: 'cancel' }>, signal: AbortSignal) {
@@ -80,11 +90,13 @@ async function answer(request: Exclude<Request, { type: 'cancel' }>, signal: Abo
       } else {
         if (request.type === 'forget-downloaded') {
           const ids =
-            request.ids === 'all' ? (await cachedSummaries()).map((a) => a.id) : request.ids;
+            request.ids === 'all'
+              ? (await rideWithGpsTracks.summaries()).map((a) => a.id)
+              : request.ids;
           rwgps?.forget(ids);
-          await deleteCachedTracks(ids);
+          await rideWithGpsTracks.delete(ids);
         }
-        activities = await cachedSummaries();
+        activities = await rideWithGpsTracks.summaries();
       }
       if (request.type === 'downloaded-count')
         return reply({ type: 'downloaded-count', id, count: activities.length });
@@ -162,10 +174,27 @@ async function answer(request: Exclude<Request, { type: 'cancel' }>, signal: Abo
     case 'rwgps-prioritize':
       rwgps?.prioritize(request.ids);
       return reply({ type: 'rwgps-prioritized', id });
+    case 'host-start':
+      if (request.port) host = new HostSession(request.port);
+      return reply({ type: 'host-started', id, activities: await openHost().list(signal) });
+    case 'host-prepare': {
+      const unavailable = await openHost().prepare(request.ids, signal, progress);
+      return reply({ type: 'host-prepared', id, unavailable });
+    }
+    case 'host-prioritize':
+      openHost().prioritize(request.ids);
+      return reply({ type: 'host-prioritized', id });
   }
   const source = 'source' in request ? request.source : 'files';
   /** A connected service's activities, when one is the source. */
-  const remote = source === 'strava' ? session : source === 'rwgps' ? rwgps : null;
+  const remote =
+    source === 'strava'
+      ? session
+      : source === 'rwgps'
+        ? rwgps
+        : source === 'host'
+          ? openHost()
+          : null;
   if (source === 'strava' && !remote)
     throw new StravaExpired('No Strava session is open for this request. Connect again.');
   if (source === 'rwgps' && !remote)

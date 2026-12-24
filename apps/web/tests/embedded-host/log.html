@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Training log</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: sans-serif;
+    }
+    main {
+      padding: 1rem;
+    }
+    iframe {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+  </style>
+  <main>
+    <h1>Training log</h1>
+    <button id="open">Make a video</button>
+    <button id="open-one">Make a video of Hill ride</button>
+    <p id="state"></p>
+  </main>
+  <script type="module">
+    import { serveWornways } from '/host/serve.js';
+
+    // Two activities this month, on the same day, and older ones: made up, off Mallorca's coast.
+    const today = new Date().setHours(0, 0, 0, 0);
+    const hour = 3_600_000;
+    const log = [
+      { id: 'a1', name: 'Hill ride', sport: 'road_biking', at: today + 8 * hour, lat: 39.8 },
+      {
+        id: 'a2',
+        name: 'Evening walk',
+        sport: 'walking',
+        at: today + 9 * hour,
+        lat: 39.7,
+        step: 0.1,
+      },
+      { id: 'a3', name: 'Broken file', sport: 'running', at: today - 400 * 24 * hour, lat: 39.6 },
+      { id: 'a4', name: 'Old ride', sport: 'cycling', at: today - 401 * 24 * hour, lat: 39.5 },
+    ];
+    const place = (a, i) => ({
+      lat: a.lat + i * 0.0005 * (a.step ?? 1),
+      lon: 2.7 + i * 0.0006 * (a.step ?? 1),
+    });
+    const gpx = (a) =>
+      `<gpx version="1.1"><trk><name>Named by the watch</name><trkseg>${Array.from(
+        { length: 240 },
+        (_, i) => {
+          const p = place(a, i);
+          return `<trkpt lat="${p.lat}" lon="${p.lon}"><ele>${100 + 40 * Math.sin(i / 20)}</ele><time>${new Date(a.at + i * 10_000).toISOString()}</time></trkpt>`;
+        },
+      ).join('')}</trkseg></trk></gpx>`;
+
+    // What the app asked for, for the tests to look at.
+    window.asked = { files: [], renders: [] };
+    const query = new URLSearchParams(location.search);
+
+    let stop = null;
+    function open(activity) {
+      const frame = document.createElement('iframe');
+      frame.title = 'Wornways';
+
+      stop = serveWornways(frame, {
+        name: 'Training log',
+        activity,
+        list: async () => {
+          if (query.has('offline')) throw new Error('The log could not be read.');
+          return log.map((a) => ({
+            id: a.id,
+            name: a.name,
+            sport: a.sport,
+            startTime: a.at,
+            distanceM: 18_000 * (a.step ?? 1),
+            start: place(a, 0),
+            end: place(a, 239),
+            version: '1',
+          }));
+        },
+        file: async (id) => {
+          window.asked.files.push(id);
+          const text = id === 'a3' ? 'not a track' : gpx(log.find((a) => a.id === id));
+          return { name: `${id}.gpx`, data: new TextEncoder().encode(text).buffer };
+        },
+        close: () => {
+          stop();
+          frame.remove();
+          document.querySelector('#state').textContent = 'Closed';
+        },
+        rendering: query.has('alone')
+          ? undefined
+          : {
+              about: async () => ({
+                note: 'The log makes it and tells you when it is done.',
+                problem: query.has('old') ? 'The log has an older Wornways.' : null,
+              }),
+              render: async (render) => {
+                window.asked.renders.push(render);
+                return 'Your video is being made.';
+              },
+            },
+      });
+      frame.src = '/tools/video/embedded.html';
+      document.body.append(frame);
+    }
+    document.querySelector('#open').onclick = () => open(null);
+    document.querySelector('#open-one').onclick = () => open('a1');
+  </script>
+</html>

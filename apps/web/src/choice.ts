@@ -1,6 +1,7 @@
 // What the person chose in the activities popup, and the settings it stands for.
 
 import { parseDistanceKm, parseSettings, type SettingsInput } from '@wornways/engine';
+import type { ActivitySummary } from './messages.ts';
 
 export type Period =
   | 'all'
@@ -177,4 +178,18 @@ export function choiceSettings(choice: Choice, matched: string[], today: Date): 
   if (choice.minDistanceKm.trim()) settings['min-distance'] = choice.minDistanceKm;
   if (choice.maxDistanceKm.trim()) settings['max-distance'] = choice.maxDistanceKm;
   return settings;
+}
+
+/** The choice of a single activity: its day, with the day's others unticked. */
+export function onlyActivity(activity: ActivitySummary, rows: ActivitySummary[]): Choice {
+  const only = day(new Date(activity.startTime));
+  return {
+    ...NO_CHOICE,
+    period: 'custom',
+    customFrom: only,
+    customTo: only,
+    excluded: rows
+      .filter((row) => row.id !== activity.id && day(new Date(row.startTime)) === only)
+      .map((row) => row.id),
+  };
 }

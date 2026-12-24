@@ -47,6 +47,7 @@ const SOURCE_NOTES: Record<Source, string> = {
   strava: 'Your activities',
   rwgps: 'Your trips',
   demo: 'Made-up activities',
+  host: '',
 };
 
 const byId = computed(() => new Map(props.library.map((a) => [a.id, a])));
@@ -70,6 +71,7 @@ const usable = computed(
     @menu="emit('menu')"
   >
     <SourceCard
+      v-if="source !== 'host'"
       data-testid="source"
       :source="source"
       :note="SOURCE_NOTES[source]"

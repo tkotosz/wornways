@@ -45,6 +45,8 @@ export class RemoteActivities {
   private range = new AbortController();
   private activities = new Map<string, RemoteActivity>();
   private tracks = new Map<string, Promise<Track | null>>();
+  /** Activities found to have no usable track: still listed, but no filter matches them. */
+  private readonly withoutTrack = new Set<string>();
   private preparing = false;
   private prefetching = false;
   private ahead: string[] = [];
@@ -52,7 +54,7 @@ export class RemoteActivities {
   limited = false;
 
   constructor(
-    /** The service's name, for messages: "No <name> activity near …". */
+    /** The service's name, for messages: "No <name> activity near …"; empty: "No activity". */
     private readonly service: string,
     /** Ends with the connection: every request stops. */
     private readonly signal: AbortSignal,
@@ -64,6 +66,7 @@ export class RemoteActivities {
     this.range.abort();
     this.range = new AbortController();
     this.activities.clear();
+    this.withoutTrack.clear();
     this.tracks = new Map();
     this.ahead = [];
     return this.range.signal;
@@ -89,6 +92,7 @@ export class RemoteActivities {
       .sort((a, b) => b.summary.startTime - a.summary.startTime)
       .filter(
         ({ summary }) =>
+          !this.withoutTrack.has(summary.id) &&
           sportIncluded(settings, summary.sport) &&
           (settings.from === null || summary.startTime >= settings.from) &&
           (settings.to === null || summary.startTime < settings.to),
@@ -108,7 +112,7 @@ export class RemoteActivities {
     const problem =
       ids.length || !rows.length || (!settings.startNear && !settings.endNear)
         ? null
-        : `No ${this.service} activity ${nearPlacesText(settings)}.`;
+        : `No ${this.service ? `${this.service} ` : ''}activity ${nearPlacesText(settings)}.`;
     return { ids, problem };
   }
 
@@ -166,7 +170,10 @@ export class RemoteActivities {
       while (!active.aborted && !stopped && next < ids.length) {
         const id = ids[next++]!;
         try {
-          if (!(await untilAborted(this.load(id), active))) unavailable.push(id);
+          if (!(await untilAborted(this.load(id), active))) {
+            unavailable.push(id);
+            this.withoutTrack.add(id);
+          }
           onProgress?.(++done, ids.length);
         } catch (error) {
           stopped = true;

@@ -93,6 +93,7 @@ review of new dependencies; Dependabot keeps dependencies up to date.
 - [docs/architecture.md](docs/architecture.md): how it is built.
 - [docs/render-settings.md](docs/render-settings.md): every setting of a video.
 - [docs/web-app.md](docs/web-app.md): the web app's steps and how it works.
+- [docs/embedding.md](docs/embedding.md): the web app inside a page with activities of its own.
 
 ### Trying the web app on a phone
 
@@ -128,6 +129,8 @@ The web app is a static site on Cloudflare Pages, published by the Deploy workfl
   ```sh
   gh release create v0.1.0 --generate-notes
   ```
+
+  The release also gets `wornways-embed.tgz`, the app for use inside other pages.
 
 Both addresses are custom domains of the Pages project. Each has a proxied CNAME in the
 `tkotosz.dev` zone: `wornways` → `wornways.pages.dev`, `preview.wornways` →

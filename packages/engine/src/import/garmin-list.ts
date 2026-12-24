@@ -56,6 +56,10 @@ const GARMIN_SPORTS: Record<string, string> = {
   sailing_v2: 'sail',
 };
 
+/** The app's name of one of Garmin's activity types; undefined for a type not listed. */
+export const garminSport = (type: string): string | undefined =>
+  Object.hasOwn(GARMIN_SPORTS, type) ? GARMIN_SPORTS[type] : undefined;
+
 /** Whether a path is one of the activity list files of a Garmin export. */
 export const isGarminList = (path: string) => /_summarizedActivities\.json$/i.test(path);
 
@@ -86,7 +90,7 @@ export function parseGarminList(jsonText: string): GarminEntry[] {
       return {
         id: `garmin-${s.activityId}`,
         name: s.name ?? '',
-        sport: GARMIN_SPORTS[s.activityType ?? ''] ?? '',
+        sport: garminSport(s.activityType ?? '') ?? '',
         start: s.beginTimestamp!,
         end: s.beginTimestamp! + length,
       };

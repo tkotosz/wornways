@@ -4,9 +4,16 @@
 // page goes back over it, and going back closes the top one. A layer that cannot close yet
 // (a popup with nothing behind it) takes its entry back.
 
-import { onBeforeUnmount, watch, type Ref } from 'vue';
+import { nextTick, onBeforeUnmount, watch, type Ref } from 'vue';
 
-export function useBackGesture(layers: Ref<number>, closeTop: () => void): void {
+/** The longest wait for the browser to go back over entries, in milliseconds. */
+const SETTLE_MS = 500;
+
+/**
+ * Returns a function that waits until the history has no entries of layers already closed:
+ * going back over them takes the browser a moment.
+ */
+export function useBackGesture(layers: Ref<number>, closeTop: () => void): () => Promise<void> {
   /** How many entries of the page's own the history holds up to where it is now. */
   let depth = layersOf(history.state);
 
@@ -30,6 +37,15 @@ export function useBackGesture(layers: Ref<number>, closeTop: () => void): void 
   watch(layers, sync);
   window.addEventListener('popstate', popped);
   onBeforeUnmount(() => window.removeEventListener('popstate', popped));
+
+  return async () => {
+    await nextTick();
+    if (layersOf(history.state) <= depth) return;
+    await new Promise<void>((resolve) => {
+      window.addEventListener('popstate', () => resolve(), { once: true });
+      setTimeout(resolve, SETTLE_MS);
+    });
+  };
 }
 
 function layersOf(state: unknown): number {

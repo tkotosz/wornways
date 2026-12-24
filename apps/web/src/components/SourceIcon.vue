@@ -10,8 +10,9 @@ defineProps<{ source: Source }>();
 /**
  * Each drawing's area, cropped to its own shape (with room for the stroke), so every icon
  * is as tall as the box the page gives it and starts at its left edge.
+ * The embedded app's only source, its host, is never shown.
  */
-const VIEW_BOX: Record<Exclude<Source, 'rwgps'>, string> = {
+const VIEW_BOX: Record<Exclude<Source, 'rwgps' | 'host'>, string> = {
   files: '36.5 2.5 29 39',
   strava: '27 0 46 42',
   demo: '31.5 3.5 37 37',
@@ -21,7 +22,7 @@ const VIEW_BOX: Record<Exclude<Source, 'rwgps'>, string> = {
 <template>
   <span class="source-icon" aria-hidden="true">
     <img v-if="source === 'rwgps'" src="/ridewithgps-icon.svg" alt="" />
-    <svg v-else :viewBox="VIEW_BOX[source]">
+    <svg v-else-if="source !== 'host'" :viewBox="VIEW_BOX[source]">
       <!-- Files: a sheet with a route on it. -->
       <template v-if="source === 'files'">
         <path class="outline" d="M38 4 h18 l8 8 v28 h-26 z" />

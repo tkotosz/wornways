@@ -4,6 +4,10 @@
 // the activities, the preset, and making the video. On the way in, each leads to the next
 // (flow.ts); after that, the top bar opens any of them. The app holds what they share: the
 // library, the choice of activities and which activities that choice matches.
+//
+// Embedded in another page (src/embedded/), that page, the host, is the only source: nothing
+// about sources shows, the app can be closed, and Render may offer to have the host make the
+// video.
 import { SETTINGS, type SettingsInput } from '@wornways/engine';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { missingSupport } from './browser-support.ts';
@@ -32,6 +36,10 @@ import LoadingDialog from './components/LoadingDialog.vue';
 import LoadingStatus from './components/LoadingStatus.vue';
 import TopBar from './components/TopBar.vue';
 import VideoEditor from './VideoEditor.vue';
+import type { Host } from './embedded/connect.ts';
+import type { HostRendering } from './embedded/protocol.ts';
+import RenderWhere from './embedded/RenderWhere.vue';
+import { useHost } from './embedded/use-host.ts';
 import type { EngineClient } from './engine-client.ts';
 import { afterSource, type Popup } from './flow.ts';
 import { install, installOffer, showsAppleInstallHelp } from './install.ts';
@@ -49,10 +57,16 @@ import { useMatches } from './use-matches.ts';
 import { useRideWithGps } from './use-ridewithgps.ts';
 import { useStrava } from './use-strava.ts';
 
-const props = defineProps<{ engine: EngineClient }>();
+const props = defineProps<{
+  engine: EngineClient;
+  /** The page around the embedded app; none on the site. */
+  host?: Host;
+}>();
 
 const unsupported = missingSupport();
 const version = WORNWAYS_VERSION;
+/** The build's own files, wherever the app is served. */
+const BASE = import.meta.env.BASE_URL;
 const loaded = ref(false);
 const libraryError = ref('');
 const library = ref<ActivitySummary[]>([]);
@@ -190,6 +204,8 @@ const rwgps = useRideWithGps(props.engine, () => {
   }
 });
 
+const hosted = useHost(props.engine, props.host ?? null);
+
 // A short message over everything, popups too (the top layer, as a popover).
 const toast = ref('');
 const toastBox = ref<HTMLElement | null>(null);
@@ -219,7 +235,7 @@ async function disconnectRideWithGps(): Promise<void> {
 onBeforeUnmount(() => clearTimeout(toastTimer));
 
 /** iPhone and iPad install only from Safari's Share menu; Install app explains how. */
-const appleInstallHelp = showsAppleInstallHelp();
+const appleInstallHelp = !props.host && showsAppleInstallHelp();
 
 /** The key the chosen source is remembered under, for the next visit. */
 const CHOSEN = 'wornways-source';
@@ -236,7 +252,7 @@ function rememberedSource(): Source | null {
 }
 
 /** The source the person chose; null until they pick one. Only it is ever open. */
-const chosen = ref<Source | null>(rememberedSource());
+const chosen = ref<Source | null>(props.host ? 'host' : rememberedSource());
 watch(chosen, (id) => {
   try {
     if (id) localStorage.setItem(CHOSEN, id);
@@ -249,22 +265,42 @@ watch(chosen, (id) => {
 /** Whether this browser is connected to Strava, also while another source is chosen. */
 const stravaConnected = computed(() => !!stravaUntil.value && stravaUntil.value > Date.now());
 
-/** Where the activities come from: Strava, Ride with GPS or the demo while open, else this device. */
-const source = computed<Source>(() =>
-  strava.value ? 'strava' : rwgps.active.value ? 'rwgps' : demo.active.value ? 'demo' : 'files',
-);
+/**
+ * Where the activities come from: the host when embedded; else Strava, Ride with GPS or the
+ * demo while open, else this device.
+ */
+const source = computed<Source>(() => {
+  if (props.host) return 'host';
+  return strava.value
+    ? 'strava'
+    : rwgps.active.value
+      ? 'rwgps'
+      : demo.active.value
+        ? 'demo'
+        : 'files';
+});
 /** The tracks being downloaded before the activities go to the editor, if any. */
 const download = computed(() =>
-  source.value === 'strava'
-    ? { service: 'Strava', progress: stravaDownload.value }
-    : { service: 'Ride with GPS', progress: rwgps.download.value },
+  props.host
+    ? { service: props.host.name, progress: hosted.download.value }
+    : source.value === 'strava'
+      ? { service: 'Strava', progress: stravaDownload.value }
+      : { service: 'Ride with GPS', progress: rwgps.download.value },
 );
 /** What the activities popup waits for, such as the activity list; '' when nothing. */
 const activitiesBusy = computed(() =>
-  source.value === 'rwgps' ? rwgps.busy.value : stravaBusy.value,
+  props.host ? hosted.busy.value : source.value === 'rwgps' ? rwgps.busy.value : stravaBusy.value,
 );
-/** Whether a connected service is the source: its tracks are fetched before editing. */
-const remote = computed(() => source.value === 'strava' || source.value === 'rwgps');
+/** What the activities popup has to say about the source. */
+const activitiesNotice = computed(() =>
+  props.host
+    ? hosted.error.value || hosted.notice.value
+    : source.value === 'rwgps'
+      ? rwgps.notice.value
+      : stravaNotice.value,
+);
+/** Whether a connected service or the host is the source: its tracks are fetched first. */
+const remote = computed(() => ['strava', 'rwgps', 'host'].includes(source.value));
 /** What each source keeps of its own: its activities, choice, matches and adjustments. */
 const current = computed(() => {
   if (source.value === 'strava')
@@ -282,6 +318,14 @@ const current = computed(() => {
       matches: rwgps.matches,
       matching: rwgps.matching,
       // The look of the video is the person's, whichever source: the same as for files.
+      adjustments: fileAdjustments,
+    };
+  if (source.value === 'host')
+    return {
+      rows: hosted.rows,
+      choice: hosted.choice,
+      matches: hosted.matches,
+      matching: hosted.matching,
       adjustments: fileAdjustments,
     };
   if (source.value === 'demo') return demo;
@@ -339,8 +383,11 @@ const chosenIds = computed(() => {
 const editing = computed(() => selected.value && chosenIds.value.length > 0);
 /** The editor shows, except while the activities it shows are being chosen again. */
 const showsEditor = computed(() => editing.value && popup.value !== 'activities');
-/** A popup closes once there is something to go back to, the preset only with a choice. */
-const popupClosable = computed(() => editing.value);
+/**
+ * A popup closes once there is something to go back to, the preset only with a choice.
+ * Embedded, there always is: the page around the app.
+ */
+const popupClosable = computed(() => editing.value || !!props.host);
 
 // What was set in the editor, kept for the next visit.
 const adjustments = computed({
@@ -405,6 +452,7 @@ const serviceConnected = computed(
 );
 /** From the activities popup: managing the files, or a connection still open. */
 const manage = computed(() => {
+  if (props.host) return null;
   if (chosen.value === 'files') return 'Manage files';
   return serviceConnected.value ? 'Manage connection' : null;
 });
@@ -441,6 +489,10 @@ function openStore(fromActivities: boolean): void {
 
 /** Closes the popup, when it can close: the editor is as it was. */
 function closePopup(): void {
+  if (props.host && !editing.value && !choiceBefore) {
+    void leave();
+    return;
+  }
   if (!popupClosable.value) return;
   if (choiceBefore) choice.value = choiceBefore;
   popup.value = null;
@@ -450,11 +502,51 @@ function closePopup(): void {
 const layers = computed(
   () => (popup.value ? 1 : 0) + (menuOpen.value ? 1 : 0) + (page.value ? 1 : 0),
 );
-useBackGesture(layers, () => {
+const historySettled = useBackGesture(layers, () => {
   if (page.value) page.value = null;
   else if (menuOpen.value) menuOpen.value = false;
   else closePopup();
 });
+
+/** Embedded: closes the app, back to the page around it, with no entries left in its history. */
+async function leave(): Promise<void> {
+  page.value = null;
+  menuOpen.value = false;
+  popup.value = null;
+  await historySettled();
+  await props.host?.ask('close', null);
+}
+
+// Embedded, where the host can make videos too, Render asks where; a video already made here
+// is shown again without asking. The host is asked each time, as it may have changed.
+const hostRendering = ref<HostRendering | null>(null);
+async function openRender(): Promise<void> {
+  if (!props.host?.renders || video.value) {
+    popup.value = 'render';
+    return;
+  }
+  hostRendering.value = null;
+  popup.value = 'render-where';
+  hostRendering.value = await hosted.rendering();
+}
+
+/** Has the host make the video, with the activities and settings the editor shows. */
+async function renderAtHost(): Promise<void> {
+  const chooses = new Set(SETTINGS.filter((s) => s.group === 'activities').map((s) => s.name));
+  const kept = Object.entries(settings.value).filter(
+    (entry): entry is [string, string | boolean] =>
+      (typeof entry[1] === 'string' || typeof entry[1] === 'boolean') &&
+      // The period stays: it can give the video its title.
+      (!chooses.has(entry[0]) || entry[0] === 'from' || entry[0] === 'to'),
+  );
+  const said = await props.host!.ask('render', {
+    activities: chosenIds.value,
+    settings: Object.fromEntries(kept),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+  popup.value = null;
+  showToast(said);
+}
 
 /** Lets go of every source but the one given: they are never mixed. */
 async function release(keep: Source | null): Promise<void> {
@@ -512,7 +604,7 @@ async function choose(id: Source): Promise<void> {
 async function useActivities(): Promise<void> {
   if (remote.value) {
     const ids = chosenIds.value.join(',');
-    const prepare = strava.value ? prepareStrava : rwgps.prepare;
+    const prepare = props.host ? hosted.prepare : strava.value ? prepareStrava : rwgps.prepare;
     if (!(await prepare(chosenIds.value))) return;
     if (popup.value !== 'activities' || ids !== chosenIds.value.join(',')) return;
   }
@@ -563,11 +655,31 @@ let resuming = savedFileChoice !== null;
 watch([popup, matching], () => {
   if (!resuming || popup.value !== 'activities' || matching.value) return;
   resuming = false;
-  if (source.value === 'files' && chosenIds.value.length && !awaitingPlace.value)
+  if (
+    (source.value === 'files' || source.value === 'host') &&
+    chosenIds.value.length &&
+    !awaitingPlace.value
+  )
     void useActivities();
 });
 
+/** Embedded: lists the host's activities, or goes straight to the one it opened the app with. */
+async function enterHost(host: Host): Promise<void> {
+  libraryError.value = '';
+  loaded.value = true;
+  resuming = false;
+  editedCount.value = rememberedKind('host');
+  popup.value = 'activities';
+  if (!(await hosted.open())) {
+    popup.value = null;
+    libraryError.value = hosted.error.value;
+    return;
+  }
+  resuming = host.activity !== null && hosted.chooseOnly(host.activity);
+}
+
 async function loadLibrary(): Promise<void> {
+  if (props.host) return enterHost(props.host);
   libraryError.value = '';
   try {
     library.value = await props.engine.readLibrary();
@@ -601,10 +713,12 @@ onMounted(() => {
         :source="chosen"
         :activities="editing ? chosenIds.length : null"
         :can-render="editing"
+        :host="host?.name"
         @menu="menuOpen = true"
         @activities="popup = 'activities'"
         @source="openStore(false)"
-        @render="popup = 'render'"
+        @leave="leave"
+        @render="openRender"
       />
     </div>
 
@@ -691,7 +805,7 @@ onMounted(() => {
       :source="source"
       :busy="activitiesBusy"
       :matching="matching"
-      :notice="source === 'rwgps' ? rwgps.notice.value : stravaNotice"
+      :notice="activitiesNotice"
       :can-retry="strava && (!stravaReady || sourceRows.length === 0)"
       :manage="manage"
       @close="closePopup"
@@ -710,6 +824,13 @@ onMounted(() => {
       @close="closePopup"
       @menu="menuOpen = true"
     />
+    <RenderWhere
+      v-else-if="popup === 'render-where' && editing"
+      :rendering="hostRendering"
+      :send="renderAtHost"
+      @close="closePopup"
+      @here="popup = 'render'"
+    />
     <RenderPopup
       v-else-if="popup === 'render' && editing"
       v-model:video="video"
@@ -726,6 +847,7 @@ onMounted(() => {
     v-if="menuOpen"
     :version="version"
     :install="!!installOffer || appleInstallHelp"
+    :embedded="!!host"
     @close="menuOpen = false"
     @about="openPage('about')"
     @install="openPage('install')"
@@ -740,16 +862,19 @@ onMounted(() => {
   >
     <p class="about-copy">
       Wornways turns GPS activities into short videos that show your routes on a map. It makes
-      videos in your browser. Activities you import from files stay on this device.
+      videos in your browser.
+      <template v-if="!host">Activities you import from files stay on this device.</template>
     </p>
     <p class="about-copy">Wornways is open source under the MIT License.</p>
     <nav class="about-links" aria-label="Project links">
-      <a class="link" href="/about.html" target="_blank" rel="noopener">What Wornways does</a>
-      <a class="link" href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
+      <template v-if="!host">
+        <a class="link" href="/about.html" target="_blank" rel="noopener">What Wornways does</a>
+        <a class="link" href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
+      </template>
       <a class="link" href="https://github.com/tkotosz/wornways" target="_blank" rel="noopener">
         Source on GitHub
       </a>
-      <a class="link" href="/licenses.txt" target="_blank" rel="noopener">Licenses</a>
+      <a class="link" :href="`${BASE}licenses.txt`" target="_blank" rel="noopener">Licenses</a>
     </nav>
   </AppPopup>
   <AppPopup

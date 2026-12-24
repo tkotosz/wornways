@@ -206,6 +206,7 @@ export {
   type RandomAccessFile,
   type ZipEntry,
 } from './import/zip.ts';
+export { garminSport } from './import/garmin-list.ts';
 export { defaultActivityName } from './import/default-name.ts';
 export {
   importFiles,
