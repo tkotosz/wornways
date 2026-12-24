@@ -198,12 +198,14 @@ test('plays the video while the rest of it is made', async ({ page, context }) =
   await offlineMap(context);
   await openDemo(page, 'Multiday trip');
   await render(page);
-  // Once the rest will be made in time, it can be watched while it is made.
+  // As soon as a few seconds are made, it can be watched while the rest is made.
   const watchNow = renderPopup(page).getByRole('button', { name: 'Watch now' });
   await expect(watchNow).toBeVisible({ timeout: 150_000 });
   await expect(renderPopup(page).getByTestId('watch-note')).toHaveText(
     'Watch while the rest of your video is made.',
   );
+  const progress = await renderPopup(page).getByTestId('progress').textContent();
+  expect(Number(/(\d+)%/.exec(progress ?? '')?.[1])).toBeLessThan(40);
   await watchNow.click();
   // It plays before it is complete, with how much is made on the picture.
   await expect(page.getByTestId('making')).toBeVisible({ timeout: 150_000 });

@@ -8,10 +8,9 @@
 // without making it twice. While the video is made the screen is kept on, and a line asks to
 // keep the app open: a phone pauses a hidden page's graphics, which stops the video.
 //
-// Where the browser can, the video plays while it is made (stream-player.ts): it starts once
-// the rest will be made before playback gets there (watch-early.ts), or at once with Watch
-// now, and keeps playing when it is done. Anything about that failing falls back to the
-// progress, as without it.
+// Where the browser can, the video plays while it is made (stream-player.ts): Watch now shows
+// as soon as a few seconds are made (watch-early.ts), and it keeps playing when it is done.
+// Anything about that failing falls back to the progress, as without it.
 import { parseSettings, type SettingsInput } from '@wornways/engine';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AppPopup from '../components/AppPopup.vue';

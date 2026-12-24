@@ -1,25 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { secondsUntilPlayable } from '../src/watch-early.ts';
+import { AHEAD_S, canPlay } from '../src/watch-early.ts';
 
-describe('secondsUntilPlayable', () => {
-  it('plays at once when the video is made faster than it plays', () => {
-    expect(secondsUntilPlayable({ made: 3, total: 60, pace: 1.5 })).toBe(0);
+describe('canPlay', () => {
+  it('starts with a few seconds made, however long the video is', () => {
+    expect(canPlay({ made: AHEAD_S - 0.1, total: 60 })).toBe(false);
+    expect(canPlay({ made: AHEAD_S, total: 60 })).toBe(true);
+    expect(canPlay({ made: AHEAD_S, total: 6 })).toBe(true);
   });
 
-  it('waits until the rest can be made before playback gets there', () => {
-    // Half speed: half of the 60 s (and a margin) made first: 33 s, 23 to go at 0.5 a second.
-    expect(secondsUntilPlayable({ made: 10, total: 60, pace: 0.5 })).toBeCloseTo(46);
-    expect(secondsUntilPlayable({ made: 33, total: 60, pace: 0.5 })).toBe(0);
+  it('goes on with as much ahead of where playback caught up', () => {
+    expect(canPlay({ made: 40, total: 60, played: 40 })).toBe(false);
+    expect(canPlay({ made: 40 + AHEAD_S, total: 60, played: 40 })).toBe(true);
   });
 
-  it('resumes from where playback caught up once the rest can play through', () => {
-    // At 40 of 60 s, half speed: 10 s of the 20 left (and a margin) ahead, so 53 s made.
-    expect(secondsUntilPlayable({ made: 45, total: 60, pace: 0.5, played: 40 })).toBeCloseTo(16);
-    expect(secondsUntilPlayable({ made: 53, total: 60, pace: 0.5, played: 40 })).toBe(0);
+  it('needs no more than what is left', () => {
+    expect(canPlay({ made: 59, total: 60, played: 58 })).toBe(false);
+    expect(canPlay({ made: 60, total: 60, played: 58 })).toBe(true);
   });
 
-  it('waits for the whole video when it is made very slowly, and knows nothing without a pace', () => {
-    expect(secondsUntilPlayable({ made: 0, total: 20, pace: 0.05 })).toBeCloseTo(400);
-    expect(secondsUntilPlayable({ made: 5, total: 20, pace: 0 })).toBe(Infinity);
+  it('waits while nothing is known of the video yet', () => {
+    expect(canPlay({ made: 0, total: 0 })).toBe(false);
   });
 });
