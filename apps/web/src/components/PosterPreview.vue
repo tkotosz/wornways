@@ -135,7 +135,7 @@ const drafting = ref<{ progress: Progress; cancel: () => void } | null>(null);
 const streamVideo = ref<HTMLVideoElement | null>(null);
 const early = useWatchEarly(streamVideo);
 const { stream, watching, streamable, ready } = early;
-// Play asked to watch it: it plays by itself once the rest will be made in time.
+// Play asked to watch it: it plays by itself once a few seconds are made.
 watch(ready, (canStart) => {
   if (canStart) early.startWatching();
 });
