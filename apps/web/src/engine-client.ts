@@ -185,6 +185,36 @@ export class EngineClient {
     if (reply.type !== 'rwgps-ended') throw this.errorFor(reply);
   }
 
+  /**
+   * Makes the page around the embedded app the source; returns its activities, newest first.
+   * `port`, the channel to ask it over, goes to the worker the first time; then null.
+   */
+  async startHost(port: MessagePort | null): Promise<ActivitySummary[]> {
+    this.source = 'host';
+    const reply = await this.send(
+      { type: 'host-start', id: this.nextId++, port },
+      undefined,
+      undefined,
+      port ? [port] : [],
+    );
+    if (reply.type === 'host-started') return reply.activities;
+    throw this.errorFor(reply);
+  }
+
+  /** As prepareStrava, for the host's activities. */
+  prepareHost(ids: string[], onProgress: (progress: Progress) => void): Download {
+    const id = this.nextId++;
+    const result = this.send({ type: 'host-prepare', id, ids }, onProgress).then((reply) => {
+      if (reply.type === 'host-prepared') return reply.unavailable;
+      throw this.errorFor(reply);
+    });
+    return { result, cancel: () => this.cancel(id) };
+  }
+
+  prioritizeHost(ids: string[]): void {
+    void this.send({ type: 'host-prioritize', id: this.nextId++, ids });
+  }
+
   /** The activities whose tracks Strava or Ride with GPS keeps on this device, newest first. */
   async downloaded(service: 'strava' | 'rwgps'): Promise<ActivitySummary[]> {
     const reply = await this.send({ type: 'downloaded', id: this.nextId++, service });
@@ -321,11 +351,12 @@ export class EngineClient {
     request: Request,
     onProgress?: (progress: Progress) => void,
     onStream?: (stream: VideoStreamMessage) => void,
+    transfer: Transferable[] = [],
   ): Promise<Reply> {
     const reply = new Promise<Reply>((resolve) =>
       this.pending.set(request.id, { resolve, onProgress, onStream }),
     );
-    this.worker.postMessage(request);
+    this.worker.postMessage(request, transfer);
     return reply;
   }
 

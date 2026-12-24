@@ -65,6 +65,36 @@ jobs:
             pages deploy apps/web/dist --project-name=wornways --branch=main
             --commit-hash=${{ github.sha }}
 
+  # The app as other pages embed it (docs/embedding.md), attached to the release.
+  package:
+    name: Attach the embedded app
+    needs: ci
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:embedded
+        env:
+          WORNWAYS_RELEASE: ${{ github.ref_name }}
+      # A release that has it keeps it: others install it by its address and checksum.
+      - run: |
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          grep -qx wornways-embed.tgz <<< "$assets" ||
+            gh release upload "$TAG" apps/web/dist-embedded/wornways-embed.tgz
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+
   preview:
     name: Deploy a preview
     if: >-

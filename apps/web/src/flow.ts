@@ -6,7 +6,15 @@
 import type { Source } from './messages.ts';
 
 /** The popups that lead to the editor, and the one that makes the video. */
-export type Popup = 'source' | 'connect' | 'store' | 'activities' | 'preset' | 'render';
+export type Popup =
+  | 'source'
+  | 'connect'
+  | 'store'
+  | 'activities'
+  | 'preset'
+  /** Where to make the video, when the page around the embedded app can make it too. */
+  | 'render-where'
+  | 'render';
 
 /** Where a source stands when it is picked. */
 export interface SourceState {

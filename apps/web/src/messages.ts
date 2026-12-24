@@ -25,10 +25,10 @@ export type StravaGrant = {
 };
 
 /**
- * Where a request's activities come from: this device's library, Strava, Ride with GPS, or
- * the demo.
+ * Where a request's activities come from: this device's library, Strava, Ride with GPS, the
+ * demo, or the page around the embedded app.
  */
-export type Source = 'files' | 'strava' | 'rwgps' | 'demo';
+export type Source = 'files' | 'strava' | 'rwgps' | 'demo' | 'host';
 
 export type Request =
   | { type: 'read-library'; id: number }
@@ -67,6 +67,13 @@ export type Request =
   /** Loads the demo's activities into memory, and lets them go again. */
   | { type: 'demo-start'; id: number }
   | { type: 'demo-end'; id: number }
+  /**
+   * Lists the activities of the page around the embedded app, asked over `port`, which comes
+   * with the first request only.
+   */
+  | { type: 'host-start'; id: number; port: MessagePort | null }
+  | { type: 'host-prepare'; id: number; ids: string[] }
+  | { type: 'host-prioritize'; id: number; ids: string[] }
   /** Which activities the "Which activities" settings choose. */
   | { type: 'match'; id: number; settings: SettingsInput; source: Source }
   /** The places most of the activities these settings choose start or end at, to suggest. */
@@ -130,6 +137,9 @@ export type Reply =
   | { type: 'rwgps-started'; id: number; activities: ActivitySummary[] }
   | { type: 'rwgps-prepared'; id: number; unavailable: string[] }
   | { type: 'rwgps-prioritized' | 'rwgps-ended'; id: number }
+  | { type: 'host-started'; id: number; activities: ActivitySummary[] }
+  | { type: 'host-prepared'; id: number; unavailable: string[] }
+  | { type: 'host-prioritized'; id: number }
   /** `expired`: the Strava session ended; `disconnected`: the Ride with GPS connection did. */
   | { type: 'failed'; id: number; message: string; expired?: boolean; disconnected?: boolean }
   | { type: 'canceled'; id: number };

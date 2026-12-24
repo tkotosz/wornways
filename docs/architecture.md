@@ -30,6 +30,11 @@ runs on the user's device: in a browser Web Worker for the web app, in Node for 
   build with the list of those files. `licenses-build.ts` completes the list of the licenses
   of what the app ships (`licenses.txt`). `version-build.ts` works out the version shown
   in the header: the release tag for a release build, otherwise branch · commit from git.
+- `apps/web/src/embedded/`: the web app inside another page, a second build of the same app
+  whose only source is that page's activities. `protocol.ts` lists what the app asks the page,
+  `serve.ts` is the page's side, `use-host.ts` the source. The worker reads the activities'
+  files itself (`src/worker/host.ts`), over its own channel to the page. See
+  [embedding.md](embedding.md).
 
 ## Invariants
 

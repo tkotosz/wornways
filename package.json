@@ -13,6 +13,7 @@
   },
   "scripts": {
     "build": "tsc -b && tsc -p tsconfig.tests.json && npm run build -w @wornways/web",
+    "build:embedded": "npm run build:embedded -w @wornways/web",
     "test": "vitest run",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",

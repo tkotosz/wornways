@@ -12,6 +12,8 @@
 - `npm run dev:web:vite`: the Vite dev server for file-based replays.
 - `npm run dev:phone`: the built web app over HTTPS on the local network, for trying it on
   a phone (see the README).
+- `npm run build:embedded`: the web app for use inside another page, packed for its host
+  (see [docs/embedding.md](docs/embedding.md)); the browser tests build it too.
 - `npm run lint` / `npm run format`: ESLint and Prettier.
 - `npm run demo-routes`: rebuilds the web app's demo activities
   (`apps/web/public/demo/mallorca.zip`) from map and terrain tiles; the same data gives the
@@ -36,6 +38,7 @@
 | `apps/cli`                | Command-line tool for developers: import files, render a video                              |
 | `apps/web`                | The web app: Vue page in `src/`, all heavy work in `src/worker/`, browser tests in `tests/` |
 | `docs/architecture.md`    | Structure and key decisions                                                                 |
+| `docs/embedding.md`       | The web app inside another page: what the page around it does                               |
 | `docs/render-settings.md` | Every render setting: values and defaults                                                   |
 | `docs/skipped-features/`  | Features left out on purpose: why, and what would change that                               |
 

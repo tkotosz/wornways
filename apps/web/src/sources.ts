@@ -6,4 +6,5 @@ export const SOURCE_NAMES: Record<Source, string> = {
   strava: 'Strava',
   rwgps: 'Ride with GPS',
   demo: 'Demo',
+  host: 'Activities',
 };

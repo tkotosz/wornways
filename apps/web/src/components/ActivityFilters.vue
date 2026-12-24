@@ -179,6 +179,10 @@ const suggestFrom = computed(() => placeSettings(choice.value, new Date()));
   margin: 1.5rem 0;
 }
 
+.filters:first-child {
+  margin-top: 0;
+}
+
 .filter {
   display: grid;
   grid-template-columns: 5.5rem 1fr;

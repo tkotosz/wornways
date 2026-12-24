@@ -18,9 +18,15 @@ defineProps<{
   /** How many activities the video shows; null before any are chosen. */
   activities: number | null;
   canRender: boolean;
+  /**
+   * In the embedded app, what the page around it is called: a button to go back to it takes
+   * the place of the source, which cannot be changed there.
+   */
+  host?: string;
 }>();
 const emit = defineEmits<{
   menu: [];
+  leave: [];
   source: [];
   activities: [];
   render: [];
@@ -34,11 +40,22 @@ const emit = defineEmits<{
         <img src="/icons/route.svg" alt="" />
         <span class="wordmark"><b>worn</b>ways</span>
       </span>
+      <button
+        v-if="host !== undefined"
+        type="button"
+        class="icon"
+        :aria-label="`Close and go back to ${host}`"
+        @click="emit('leave')"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        <span class="caption" aria-hidden="true">Close</span>
+      </button>
       <button type="button" class="icon" aria-label="Menu" @click="emit('menu')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         <span class="caption" aria-hidden="true">Menu</span>
       </button>
       <button
+        v-if="host === undefined"
         type="button"
         class="icon source"
         :aria-label="source === null ? 'Source' : `Source: ${SOURCE_NAMES[source]}`"
