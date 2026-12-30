@@ -130,7 +130,8 @@ The web app is a static site on Cloudflare Pages, published by the Deploy workfl
   gh release create v0.1.0 --generate-notes
   ```
 
-  The release also gets `wornways-embed.tgz`, the app for use inside other pages.
+  The release also goes on npm as `@tkotosz/wornways-embed`, the app for use inside other pages
+  ([docs/embedding.md](docs/embedding.md)).
 
 Both addresses are custom domains of the Pages project. Each has a proxied CNAME in the
 `tkotosz.dev` zone: `wornways` → `wornways.pages.dev`, `preview.wornways` →
