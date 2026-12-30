@@ -6,8 +6,8 @@ The app then has no sources to choose, no files to add and nothing to install; e
 is the app as on the site: filters, presets, widgets, preview, and making the video on the
 person's device.
 
-`npm run build:embedded` makes the package `@tkotosz/wornways-embed` in
-`apps/web/dist-embedded/`, packed as `wornways-embed.tgz`; every release has it attached. In it:
+It is on npm as `@tkotosz/wornways-embed`, with the version number of the Wornways release it was
+built from (`npm run build:embedded` makes it, in `apps/web/dist-embedded/`). In it:
 
 - `app/`: the built app. Serve this folder from the host's own origin, below any path.
 - The module itself: `serveWornways`, the host's side of the conversation.
